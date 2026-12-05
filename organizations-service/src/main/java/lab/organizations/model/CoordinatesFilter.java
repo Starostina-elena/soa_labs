@@ -5,7 +5,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class CoordinatesFilter {
-    public Range x;
+    public LongRange x;
 
-    public Range y;
+    public LongRange y;
 }

@@ -5,9 +5,9 @@ import java.util.List;
 import lab.people.model.Detail;
 
 public final class ApiException extends RuntimeException {
-    final int status;
+    private final int status;
 
-    final List<Detail> details;
+    private final List<Detail> details;
 
     public ApiException(int status, String message, List<Detail> details) {
         super(message);
@@ -15,8 +15,20 @@ public final class ApiException extends RuntimeException {
         this.details = List.copyOf(details);
     }
 
+    int getStatus() {
+        return status;
+    }
+
+    List<Detail> getDetails() {
+        return details;
+    }
+
     public static ApiException bad(String field, String message) {
-        return new ApiException(400, "Некорректный запрос", List.of(new Detail(field, message)));
+        return bad(List.of(new Detail(field, message)));
+    }
+
+    static ApiException bad(List<Detail> details) {
+        return new ApiException(400, "Некорректный запрос", details);
     }
 
     public static ApiException missing(String field) {

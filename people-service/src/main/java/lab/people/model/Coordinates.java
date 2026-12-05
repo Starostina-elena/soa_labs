@@ -5,15 +5,15 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class Coordinates {
-    public String x;
+    public Long x;
 
-    public String y;
+    public Long y;
 
     public Coordinates() {
     }
 
     public Coordinates(long x, long y) {
-        this.x = Long.toString(x);
-        this.y = Long.toString(y);
+        this.x = x;
+        this.y = y;
     }
 }

@@ -97,6 +97,11 @@ fi
 small_java keytool -exportcert -rfc -alias localhost \
     -keystore "$LAB_DIR/tls/direct-api.p12" -storepass changeit \
     -file "$LAB_DIR/server-cert.pem"
+trust_dir=$(mktemp -d "$LAB_DIR/tls/trust.XXXXXX")
+trap 'rm -rf "$trust_dir"' EXIT
+small_java keytool -importcert -noprompt -alias organizations -file "$LAB_DIR/server-cert.pem" \
+    -keystore "$trust_dir/organizations-trust.p12" -storetype PKCS12 -storepass changeit
+mv -f "$trust_dir/organizations-trust.p12" "$LAB_DIR/tls/organizations-trust.p12"
 pause
 
 unzip -p "$LAB_DIR/payara-micro.jar" MICRO-INF/domain/domain.xml | awk '
@@ -153,9 +158,10 @@ done
 cp "$LAB_DIR/orgmanager.war" "$deployments/orgmanager.war.tmp"
 mv "$deployments/orgmanager.war.tmp" "$deployments/orgmanager.war"
 touch "$deployments/orgmanager.war.dodeploy"
-nohup "$WILDFLY_HOME/bin/standalone.sh" -c standalone-lab.xml -b 127.0.0.1 -bmanagement 127.0.0.1 \
+JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$LAB_DIR/tls/organizations-trust.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12" \
+    nohup "$WILDFLY_HOME/bin/standalone.sh" -c standalone-lab.xml -b 127.0.0.1 -bmanagement 127.0.0.1 \
     -Djboss.socket.binding.port-offset=24041 \
-    -Dorganizations.url="$ORG_API_URL" -Dorganizations.caCert="$LAB_DIR/server-cert.pem" \
+    -Dorganizations.url="$ORG_API_URL" \
     -Dclient.origin="$PUBLIC_ORIGIN" > "$LAB_DIR/wildfly.log" 2>&1 < /dev/null &
 wildfly_pid=$!
 pause

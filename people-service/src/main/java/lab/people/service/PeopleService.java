@@ -8,9 +8,10 @@ import java.util.Map;
 import lab.people.api.ApiException;
 import lab.people.client.OrganizationClient;
 import lab.people.model.Detail;
-import lab.people.model.Input;
+import lab.people.model.OrganizationData;
 import lab.people.model.OrganizationRef;
 import lab.people.model.Person;
+import lab.people.model.PersonData;
 import lab.people.model.PersonInput;
 import lab.people.repository.PeopleStore;
 
@@ -23,42 +24,23 @@ public final class PeopleService {
         this.organizations = organizations;
     }
 
-    public static final class View {
-        public final Person person;
-        public final List<OrganizationRef> references;
-
-        public View(Person person, List<OrganizationRef> references) {
-            this.person = person;
-            this.references = references;
-        }
-    }
-
-    private List<OrganizationRef> references(Person person, Map<Long, OrganizationRef> cache) {
+    private PersonData response(Person person, Map<Long, OrganizationRef> cache) {
         var references = new ArrayList<OrganizationRef>();
         for (long id : person.organizationIds) {
-            if (!cache.containsKey(id)) {
-                cache.put(id, organizations.find(id));
-            }
-            OrganizationRef organization = cache.get(id);
-            if (organization != null) {
-                references.add(organization);
-            }
+            if (!cache.containsKey(id)) cache.put(id, organizations.find(id));
+            var organization = cache.get(id);
+            if (organization != null) references.add(organization);
         }
-        return references;
+        return new PersonData(person, references);
     }
 
-    public List<View> all() {
-        Map<Long, OrganizationRef> cache = new HashMap<>();
-        List<View> people = new ArrayList<>();
-        for (Person person : store.all()) {
-            people.add(new View(person, references(person, cache)));
-        }
-        return people;
+    public List<PersonData> all() {
+        var cache = new HashMap<Long, OrganizationRef>();
+        return store.all().stream().map(person -> response(person, cache)).toList();
     }
 
-    public View get(long id) {
-        Person person = store.get(id);
-        return new View(person, references(person, new HashMap<>()));
+    public PersonData get(long id) {
+        return response(store.get(id), new HashMap<>());
     }
 
     private List<OrganizationRef> requireOrganizations(PersonInput input) {
@@ -78,15 +60,15 @@ public final class PeopleService {
         return refs;
     }
 
-    public View create(PersonInput input) {
+    public PersonData create(PersonInput input) {
         var refs = requireOrganizations(input);
-        return new View(store.create(input), refs);
+        return new PersonData(store.create(input), refs);
     }
 
-    public View update(long id, PersonInput input) {
+    public PersonData update(long id, PersonInput input) {
         store.get(id);
         var refs = requireOrganizations(input);
-        return new View(store.update(id, input), refs);
+        return new PersonData(store.update(id, input), refs);
     }
 
     public void delete(long id) {
@@ -100,7 +82,7 @@ public final class PeopleService {
         store.fire(id);
     }
 
-    public OrganizationRef merge(long firstId, long secondId, Input input) {
+    public OrganizationRef merge(long firstId, long secondId, OrganizationData input) {
         if (firstId == secondId) {
             throw ApiException.bad("id2", "Для объединения нужны две разные организации");
         }

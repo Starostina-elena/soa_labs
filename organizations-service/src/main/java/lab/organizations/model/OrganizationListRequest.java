@@ -12,9 +12,9 @@ import java.util.List;
 @XmlRootElement(name = "organizationListRequest")
 @XmlAccessorType(XmlAccessType.FIELD)
 public class OrganizationListRequest {
-    public String page;
+    public Long page;
 
-    public String size;
+    public Long size;
 
     @XmlElementWrapper(name = "sort")
     @XmlElement(name = "string")

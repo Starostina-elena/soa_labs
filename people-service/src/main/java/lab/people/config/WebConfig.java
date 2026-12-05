@@ -9,7 +9,6 @@ import lab.people.repository.PeopleStore;
 import lab.people.service.PeopleService;
 import org.springframework.context.annotation.*;
 import org.springframework.http.converter.*;
-import org.springframework.http.converter.xml.Jaxb2RootElementHttpMessageConverter;
 import org.springframework.web.servlet.config.annotation.*;
 
 @Configuration
@@ -22,7 +21,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Bean
     OrganizationClient organizationClient() {
-        return new OrganizationClient(System.getProperty("organizations.url", "https://localhost:18081"), System.getProperty("organizations.caCert"));
+        return new OrganizationClient(System.getProperty("organizations.url", "https://localhost:18081"));
     }
 
     @Bean
@@ -48,6 +47,6 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
-        converters.add(new Jaxb2RootElementHttpMessageConverter());
+        converters.add(new XmlConverter());
     }
 }

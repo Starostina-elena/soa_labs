@@ -20,7 +20,7 @@ public class ErrorData {
 
     @XmlElementWrapper(name = "errors")
     @XmlElement(name = "errorDetail")
-    public List<ErrorDetail> errors = new ArrayList<>();
+    public List<Detail> errors = new ArrayList<>();
 
     public ErrorData() {
     }
@@ -28,6 +28,6 @@ public class ErrorData {
     public ErrorData(String message, List<Detail> details) {
         timestamp = OffsetDateTime.now(ZoneOffset.UTC).toString();
         this.message = message;
-        errors = details.stream().map(ErrorDetail::new).toList();
+        errors = List.copyOf(details);
     }
 }

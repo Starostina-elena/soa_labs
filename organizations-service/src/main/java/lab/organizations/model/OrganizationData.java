@@ -4,10 +4,12 @@ import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
+import java.time.OffsetDateTime;
+
 @XmlRootElement(name = "organization")
 @XmlAccessorType(XmlAccessType.FIELD)
 public class OrganizationData {
-    public String id;
+    public Long id;
 
     public String creationDate;
 
@@ -28,19 +30,15 @@ public class OrganizationData {
     public OrganizationData() {
     }
 
-    public OrganizationData(Input input) {
-        name = input.name;
-        coordinates = new Coordinates(input.x, input.y);
-        annualTurnover = Float.toString(input.annualTurnover);
-        fullName = input.fullName;
-        type = input.type == null ? null : input.type.name();
-        postalAddress = new Address(input.street, input.zipCode);
-    }
-
-    public OrganizationData(Organization organization) {
-        this(organization.data);
-        id = Long.toString(organization.id);
-        creationDate = organization.creationDate.toString();
-        deleted = organization.deleted;
+    public OrganizationData(OrganizationEntity entity) {
+        id = entity.id;
+        creationDate = OffsetDateTime.parse(entity.created).toString();
+        deleted = entity.deleted;
+        name = entity.name;
+        coordinates = new Coordinates(entity.x, entity.y);
+        annualTurnover = Float.toString(entity.annualTurnover);
+        fullName = entity.fullName;
+        type = entity.type == null ? null : entity.type.name();
+        postalAddress = new Address(entity.street, entity.zipCode);
     }
 }

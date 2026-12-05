@@ -1,6 +1,8 @@
 package lab.organizations.api;
 
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.xml.bind.UnmarshalException;
 import jakarta.ws.rs.core.*;
 import jakarta.ws.rs.ext.*;
 
@@ -17,6 +19,10 @@ public class Errors implements ExceptionMapper<Exception> {
     @Override
     public Response toResponse(Exception exception) {
         if (exception instanceof ApiException api) return response(api.status, api.getMessage(), api.details);
+        if (exception instanceof BadRequestException && exception.getCause() instanceof UnmarshalException) {
+            String message = "Некорректный XML";
+            return response(400, message, List.of(new Detail("body", message)));
+        }
         if (exception instanceof WebApplicationException web) {
             int status = web.getResponse().getStatus();
             String message = switch (status) {

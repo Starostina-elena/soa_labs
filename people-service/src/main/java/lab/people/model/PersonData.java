@@ -11,7 +11,7 @@ import java.util.List;
 @XmlRootElement(name = "person")
 @XmlAccessorType(XmlAccessType.FIELD)
 public class PersonData {
-    public String id;
+    public Long id;
 
     public String name;
 
@@ -19,7 +19,7 @@ public class PersonData {
 
     @XmlElementWrapper(name = "organizationIds")
     @XmlElement(name = "organizationId")
-    public List<String> organizationIds;
+    public List<Long> organizationIds;
 
     @XmlElementWrapper(name = "organizations")
     @XmlElement(name = "organization")
@@ -29,10 +29,10 @@ public class PersonData {
     }
 
     public PersonData(Person person, List<OrganizationRef> references) {
-        id = Long.toString(person.id);
+        id = person.id;
         name = person.name;
         deleted = false;
-        organizationIds = references.stream().map(ref -> Long.toString(ref.id)).toList();
+        organizationIds = references.stream().map(ref -> ref.id).toList();
         organizations = references.stream().map(OrganizationData::new).toList();
     }
 }

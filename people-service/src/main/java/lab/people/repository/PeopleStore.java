@@ -32,9 +32,7 @@ public final class PeopleStore {
 
     public Person get(long id) {
         try (Session session = sessions.openSession()) {
-            PersonEntity person = find(session, id);
-            List<Long> organizationIds = person.getOrganizationIds().stream().sorted().toList();
-            return new Person(person.id, person.name, organizationIds);
+            return toPerson(find(session, id));
         }
     }
 

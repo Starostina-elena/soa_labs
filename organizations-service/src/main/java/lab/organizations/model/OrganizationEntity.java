@@ -54,9 +54,4 @@ public class OrganizationEntity {
         street = data.street;
         zipCode = data.zipCode;
     }
-
-    public Organization toModel() {
-        Input data = new Input(name, x, y, annualTurnover, fullName, type, street, zipCode);
-        return new Organization(id, OffsetDateTime.parse(created), deleted, data);
-    }
 }

@@ -25,10 +25,10 @@ public class OrganizationList {
     public OrganizationList() {
     }
 
-    public OrganizationList(int page, int size, long total, List<Organization> items) {
+    public OrganizationList(int page, int size, long total, List<OrganizationData> items) {
         this.page = page;
         this.size = size;
         this.total = total;
-        this.items = items.stream().map(OrganizationData::new).toList();
+        this.items = List.copyOf(items);
     }
 }

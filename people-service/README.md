@@ -10,8 +10,17 @@ Java 17, Spring MVC, WildFly, Hibernate 6.6, PostgreSQL. API: `../docs/swagger/p
 
 ```text
 -Dorganizations.url=https://localhost:18081
--Dorganizations.caCert=/path/to/organizations-cert.pem
 ```
+
+Если сертификат сервиса организаций самоподписанный, импортируйте его в truststore:
+
+```sh
+keytool -importcert -alias organizations -file organizations-cert.pem \
+    -keystore organizations-trust.p12 -storetype PKCS12
+```
+
+Передайте WildFly параметры `-Djavax.net.ssl.trustStore=/path/to/organizations-trust.p12`, `-Djavax.net.ssl.trustStoreType=PKCS12` и `-Djavax.net.ssl.trustStorePassword=...` через `JAVA_OPTS`.
+На Гелиосе `setup.sh` делает это при развёртывании.
 
 Объединение: проверить организации, создать новую, перенести сотрудников, удалить исходные.
 Перенос связей выполняется одной транзакцией. При ошибке часть шагов может быть уже выполнена.

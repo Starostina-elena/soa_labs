@@ -1,15 +1,11 @@
 package lab.people.api;
 
-import java.util.*;
-
-import lab.people.model.Detail;
-import lab.people.model.Input;
 import lab.people.model.OrganizationData;
 import lab.people.model.PersonData;
-import lab.people.model.PersonInput;
 import lab.people.model.PersonList;
 import lab.people.service.PeopleService;
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -21,81 +17,54 @@ public class PeopleController {
         this.service = service;
     }
 
-    private static PersonData person(PeopleService.View view) {
-        return new PersonData(view.person, view.references);
-    }
-
     @GetMapping("/persons")
     public PersonList all() {
-        return new PersonList(service.all().stream().map(PeopleController::person).toList());
+        return new PersonList(service.all());
     }
 
     @GetMapping("/persons/{id}")
     public PersonData get(@PathVariable String id) {
-        return person(service.get(Validation.id(id, "id")));
+        return service.get(Validation.id(id));
     }
 
     @PostMapping(value = "/persons", consumes = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<PersonData> create(@RequestBody(required = false) PersonData body) {
-        var view = service.create(Validation.personInput(body));
-        return ResponseEntity.status(201).contentType(MediaType.APPLICATION_XML).body(person(view));
+    @ResponseStatus(HttpStatus.CREATED)
+    public PersonData create(@RequestBody(required = false) PersonData body) {
+        var validation = new Validation();
+        var input = validation.personInput(body);
+        validation.finish();
+        return service.create(input);
     }
 
     @PatchMapping(value = "/persons/{id}", consumes = MediaType.APPLICATION_XML_VALUE)
     public PersonData update(@PathVariable String id, @RequestBody(required = false) PersonData body) {
-        var errors = new ArrayList<Detail>();
-        long parsed = 0;
-        PersonInput input = null;
-        try {
-            parsed = Validation.id(id, "id");
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        try {
-            input = Validation.personInput(body);
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
-        return person(service.update(parsed, input));
+        var validation = new Validation();
+        Long personId = validation.positiveId(id, "id");
+        var input = validation.personInput(body);
+        validation.finish();
+        return service.update(personId, input);
     }
 
     @DeleteMapping("/persons/{id}")
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        service.delete(Validation.id(id, "id"));
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable String id) {
+        service.delete(Validation.id(id));
     }
 
     @PostMapping("/fire/all/{id}")
-    public ResponseEntity<Void> fire(@PathVariable String id) {
-        service.fire(Validation.id(id, "id"));
-        return ResponseEntity.noContent().build();
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void fire(@PathVariable String id) {
+        service.fire(Validation.id(id));
     }
 
     @PostMapping(value = "/merge/{id1}/{id2}/new-name/new-address", consumes = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<OrganizationData> merge(@PathVariable String id1, @PathVariable String id2, @RequestBody(required = false) OrganizationData body) {
-        var errors = new ArrayList<Detail>();
-        long firstId = 0;
-        long secondId = 0;
-        Input input = null;
-        try {
-            firstId = Validation.id(id1, "id1");
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        try {
-            secondId = Validation.id(id2, "id2");
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        try {
-            input = Validation.input(body);
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        if (firstId > 0 && firstId == secondId) errors.add(new Detail("id2", "Для объединения нужны две разные организации"));
-        if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
-        var result = service.merge(firstId, secondId, input);
-        return ResponseEntity.status(201).contentType(MediaType.APPLICATION_XML).body(new OrganizationData(result));
+    @ResponseStatus(HttpStatus.CREATED)
+    public OrganizationData merge(@PathVariable String id1, @PathVariable String id2, @RequestBody(required = false) OrganizationData body) {
+        var validation = new Validation();
+        Long firstId = validation.positiveId(id1, "id1");
+        Long secondId = validation.positiveId(id2, "id2");
+        var input = validation.mergeInput(firstId, secondId, body);
+        validation.finish();
+        return new OrganizationData(service.merge(firstId, secondId, input));
     }
 }

@@ -1,6 +1,7 @@
 package lab.organizations.api;
 
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 import lab.organizations.model.Detail;
@@ -9,7 +10,7 @@ import lab.organizations.model.OrganizationData;
 import lab.organizations.model.Type;
 
 public final class Validation {
-    final List<Detail> errors = new ArrayList<>();
+    private final List<Detail> errors = new ArrayList<>();
 
     void error(String field, String message) {
         errors.add(new Detail(field, message));
@@ -24,32 +25,23 @@ public final class Validation {
         return value;
     }
 
-    Long integer(String value, String field, boolean required) {
-        if (string(value, field, required, false) == null) return null;
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException e) {
-            error(field, "Ожидается целое число int64");
-            return null;
-        }
-    }
-
     Float decimal(String value, String field, boolean required) {
         if (string(value, field, required, false) == null) return null;
+        float number;
         try {
-            float result = Float.parseFloat(value.trim());
-            if (!Float.isFinite(result)) throw new NumberFormatException();
-            return result;
+            number = Float.parseFloat(value.trim());
         } catch (NumberFormatException e) {
-            error(field, "Ожидается конечное число float");
-            return null;
+            number = Float.NaN;
         }
+        if (Float.isFinite(number)) return number;
+        error(field, "Ожидается конечное число float");
+        return null;
     }
 
     OffsetDateTime date(String value, String field) {
         try {
             return OffsetDateTime.parse(value.trim());
-        } catch (java.time.format.DateTimeParseException e) {
+        } catch (DateTimeParseException e) {
             error(field, "Ожидается date-time с часовым поясом");
             return null;
         }
@@ -73,43 +65,56 @@ public final class Validation {
         if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
     }
 
-    static long id(String raw, String field) {
-        try {
-            long id = Long.parseLong(raw);
-            if (id < 1) throw new NumberFormatException();
-            return id;
-        } catch (NumberFormatException e) {
-            throw ApiException.bad(field, "Ожидается целое число int64 >= 1");
-        }
+    static long id(String raw) {
+        var validation = new Validation();
+        Long id = validation.positiveId(raw, "id");
+        validation.finish();
+        return id;
     }
 
-    static Input input(OrganizationData data) {
-        if (data == null) throw ApiException.bad("body", "Тело запроса обязательно");
-        var v = new Validation();
-        v.readOnly(data.id, "id");
-        v.readOnly(data.creationDate, "creationDate");
-        v.readOnly(data.deleted, "deleted");
-        String name = v.string(data.name, "name", true, true);
+    Long positiveId(String raw, String field) {
+        long id;
+        try {
+            id = Long.parseLong(raw);
+        } catch (NumberFormatException e) {
+            id = 0;
+        }
+        if (id > 0) return id;
+        error(field, "Ожидается целое число int64 >= 1");
+        return null;
+    }
+
+    Input input(OrganizationData data) {
+        if (data == null) {
+            error("body", "Тело запроса обязательно");
+            return null;
+        }
+        readOnly(data.id, "id");
+        readOnly(data.creationDate, "creationDate");
+        readOnly(data.deleted, "deleted");
+        String name = string(data.name, "name", true, true);
         Long x = null, y = null;
         if (data.coordinates == null) {
-            v.error("coordinates", "Обязательное поле");
+            error("coordinates", "Обязательное поле");
         } else {
-            x = v.integer(data.coordinates.x, "coordinates.x", true);
-            y = v.integer(data.coordinates.y, "coordinates.y", true);
-            if (x != null && x > 775) v.error("coordinates.x", "Должно быть <= 775");
+            x = data.coordinates.x;
+            y = data.coordinates.y;
+            if (x == null) error("coordinates.x", "Обязательное поле");
+            if (y == null) error("coordinates.y", "Обязательное поле");
+            if (x != null && x > 775) error("coordinates.x", "Должно быть <= 775");
         }
-        Float turnover = v.decimal(data.annualTurnover, "annualTurnover", true);
-        if (turnover != null && turnover <= 0) v.error("annualTurnover", "Должно быть > 0");
-        String fullName = v.string(data.fullName, "fullName", true, false);
-        Type type = v.type(data.type, "type");
+        Float turnover = decimal(data.annualTurnover, "annualTurnover", true);
+        if (turnover != null && turnover <= 0) error("annualTurnover", "Должно быть > 0");
+        String fullName = string(data.fullName, "fullName", true, false);
+        Type type = type(data.type, "type");
         String street = null, zipCode = null;
         if (data.postalAddress == null) {
-            v.error("postalAddress", "Обязательное поле");
+            error("postalAddress", "Обязательное поле");
         } else {
-            street = v.string(data.postalAddress.street, "postalAddress.street", true, true);
-            zipCode = v.string(data.postalAddress.zipCode, "postalAddress.zipCode", true, false);
+            street = string(data.postalAddress.street, "postalAddress.street", true, true);
+            zipCode = string(data.postalAddress.zipCode, "postalAddress.zipCode", true, false);
         }
-        v.finish();
+        if (!errors.isEmpty()) return null;
         return new Input(name, x, y, turnover, fullName, type, street, zipCode);
     }
 }

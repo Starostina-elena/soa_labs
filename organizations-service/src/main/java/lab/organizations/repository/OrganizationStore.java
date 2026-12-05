@@ -8,7 +8,7 @@ import lab.organizations.api.ApiException;
 import lab.organizations.config.HibernateConfig;
 import lab.organizations.model.Condition;
 import lab.organizations.model.Input;
-import lab.organizations.model.Organization;
+import lab.organizations.model.OrganizationData;
 import lab.organizations.model.OrganizationList;
 import lab.organizations.model.SearchQuery;
 import lab.organizations.model.Type;
@@ -36,23 +36,23 @@ public class OrganizationStore {
         return organization;
     }
 
-    public Organization create(Input input) {
+    public OrganizationData create(Input input) {
         return sessions.fromTransaction(session -> {
             var organization = new OrganizationEntity(input);
             session.persist(organization);
-            return organization.toModel();
+            return new OrganizationData(organization);
         });
     }
 
-    public Organization get(long id) {
-        return sessions.fromTransaction(session -> find(session, id).toModel());
+    public OrganizationData get(long id) {
+        return sessions.fromTransaction(session -> new OrganizationData(find(session, id)));
     }
 
-    public Organization update(long id, Input input) {
+    public OrganizationData update(long id, Input input) {
         return sessions.fromTransaction(session -> {
             var organization = find(session, id);
             organization.setData(input);
-            return organization.toModel();
+            return new OrganizationData(organization);
         });
     }
 
@@ -118,7 +118,7 @@ public class OrganizationStore {
             order.add(builder.asc(root.get("id")));
             query.orderBy(order).offset((long) (request.page - 1) * request.size).fetch(request.size);
 
-            var items = session.createSelectionQuery(query).getResultList().stream().map(OrganizationEntity::toModel).toList();
+            var items = session.createSelectionQuery(query).getResultList().stream().map(OrganizationData::new).toList();
             return new OrganizationList(request.page, request.size, total, items);
         });
     }

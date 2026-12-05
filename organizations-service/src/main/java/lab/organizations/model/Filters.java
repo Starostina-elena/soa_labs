@@ -5,7 +5,7 @@ import jakarta.xml.bind.annotation.XmlAccessorType;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class Filters {
-    public Range id;
+    public LongRange id;
 
     public StringFilter name;
 

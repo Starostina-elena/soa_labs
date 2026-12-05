@@ -7,7 +7,7 @@ import jakarta.xml.bind.annotation.XmlRootElement;
 @XmlRootElement(name = "organization")
 @XmlAccessorType(XmlAccessType.FIELD)
 public class OrganizationData {
-    public String id;
+    public Long id;
 
     public String creationDate;
 
@@ -28,17 +28,17 @@ public class OrganizationData {
     public OrganizationData() {
     }
 
-    public OrganizationData(Input input) {
-        name = input.name;
-        coordinates = new Coordinates(input.x, input.y);
-        annualTurnover = Float.toString(input.annualTurnover);
-        fullName = input.fullName;
-        type = input.type == null ? null : input.type.name();
-        postalAddress = new Address(input.street, input.zipCode);
+    public OrganizationData(String name, long x, long y, float turnover, String fullName, Type type, String street, String zipCode) {
+        this.name = name;
+        coordinates = new Coordinates(x, y);
+        annualTurnover = Float.toString(turnover);
+        this.fullName = fullName;
+        this.type = type == null ? null : type.name();
+        postalAddress = new Address(street, zipCode);
     }
 
     public OrganizationData(OrganizationRef reference) {
-        id = Long.toString(reference.id);
+        id = reference.id;
         name = reference.name;
     }
 }

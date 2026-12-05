@@ -4,12 +4,7 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
 
-import java.util.*;
-
 import lab.organizations.model.CountResult;
-import lab.organizations.model.Detail;
-import lab.organizations.model.Input;
-import lab.organizations.model.Organization;
 import lab.organizations.model.OrganizationData;
 import lab.organizations.model.OrganizationList;
 import lab.organizations.model.OrganizationListRequest;
@@ -25,8 +20,11 @@ public class OrganizationsResource {
     @POST
     @Consumes(MediaType.APPLICATION_XML)
     public Response create(OrganizationData body, @Context UriInfo uri) {
-        Organization organization = store.create(Validation.input(body));
-        return Response.created(uri.getAbsolutePathBuilder().path(Long.toString(organization.id)).build()).entity(new OrganizationData(organization)).build();
+        var validation = new Validation();
+        var input = validation.input(body);
+        validation.finish();
+        var organization = store.create(input);
+        return Response.created(uri.getAbsolutePathBuilder().path(organization.id.toString()).build()).entity(organization).build();
     }
 
     @POST
@@ -39,34 +37,24 @@ public class OrganizationsResource {
     @GET
     @Path("/{id}")
     public OrganizationData get(@PathParam("id") String id) {
-        return new OrganizationData(store.get(Validation.id(id, "id")));
+        return store.get(Validation.id(id));
     }
 
     @PATCH
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_XML)
     public OrganizationData update(@PathParam("id") String rawId, OrganizationData body) {
-        var errors = new ArrayList<Detail>();
-        long id = 0;
-        Input input = null;
-        try {
-            id = Validation.id(rawId, "id");
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        try {
-            input = Validation.input(body);
-        } catch (ApiException e) {
-            errors.addAll(e.details);
-        }
-        if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
-        return new OrganizationData(store.update(id, input));
+        var validation = new Validation();
+        Long id = validation.positiveId(rawId, "id");
+        var input = validation.input(body);
+        validation.finish();
+        return store.update(id, input);
     }
 
     @DELETE
     @Path("/{id}")
     public Response delete(@PathParam("id") String id) {
-        store.delete(Validation.id(id, "id"));
+        store.delete(Validation.id(id));
         return Response.noContent().build();
     }
 

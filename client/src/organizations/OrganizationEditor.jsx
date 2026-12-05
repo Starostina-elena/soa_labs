@@ -7,7 +7,6 @@ export default function OrganizationEditor({ organization, act, busy, onSave, on
     return (
         <section>
             <h2>Изменить организацию №{organization.id}</h2>
-            <p>ID: {organization.id}</p>
             <form
                 onSubmit={(e) => {
                     e.preventDefault();

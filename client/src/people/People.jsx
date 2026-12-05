@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, personXml, readPerson } from '../api/index.js';
 import PersonEditor from './PersonEditor.jsx';
+import PersonFields from './PersonFields.jsx';
 
 export default function People({ act, busy }) {
     const [items, setItems] = useState([]);
@@ -22,6 +23,11 @@ export default function People({ act, busy }) {
     async function open(id) {
         const doc = await api('people', `/persons/${encodeURIComponent(id)}`);
         setEditing(readPerson(doc.documentElement));
+    }
+
+    async function removePerson(id) {
+        await api('people', `/persons/${id}`, 'DELETE');
+        await load();
     }
 
     if (editing)
@@ -75,14 +81,7 @@ export default function People({ act, busy }) {
                                             disabled={busy}
                                             className="secondary"
                                             onClick={() =>
-                                                act(async () => {
-                                                    await api(
-                                                        'people',
-                                                        `/persons/${p.id}`,
-                                                        'DELETE',
-                                                    );
-                                                    await load();
-                                                }, 'Сотрудник удалён.')
+                                                act(() => removePerson(p.id), 'Сотрудник удалён.')
                                             }
                                         >
                                             Удалить
@@ -112,24 +111,7 @@ export default function People({ act, busy }) {
                     }}
                 >
                     <fieldset disabled={busy}>
-                        <div className="fields">
-                            <label>
-                                Имя
-                                <input
-                                    required
-                                    value={name}
-                                    onChange={(e) => setName(e.target.value)}
-                                />
-                            </label>
-                            <label>
-                                ID организаций через запятую
-                                <input
-                                    value={ids}
-                                    placeholder="1, 2, 3"
-                                    onChange={(e) => setIds(e.target.value)}
-                                />
-                            </label>
-                        </div>
+                        <PersonFields name={name} ids={ids} onNameChange={setName} onIdsChange={setIds} />
                         <button>Создать сотрудника</button>
                         <button type="button" className="secondary" onClick={reset}>
                             Очистить
@@ -139,7 +121,7 @@ export default function People({ act, busy }) {
             </section>
             <section>
                 <h2>Уволить всех из организации</h2>
-                <p>Сотрудники останутся в списке. Их работа в других организациях сохранится.</p>
+                <p>Сотрудники не удаляются из списка.</p>
                 <form
                     className="row"
                     onSubmit={(e) => {
@@ -151,7 +133,7 @@ export default function People({ act, busy }) {
                     }}
                 >
                     <label>
-                        ID организации для увольнения
+                        ID организации
                         <input
                             required
                             value={fireId}

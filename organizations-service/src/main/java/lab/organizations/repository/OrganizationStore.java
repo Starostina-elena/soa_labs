@@ -52,7 +52,7 @@ public class OrganizationStore implements AutoCloseable {
         return sessions.fromTransaction(
                 session -> {
                     var organization = find(session, id);
-                    organization.data = input;
+                    organization.setData(input);
                     return organization.toModel();
                 });
     }
@@ -61,13 +61,13 @@ public class OrganizationStore implements AutoCloseable {
         sessions.inTransaction(session -> find(session, id).deleted = true);
     }
 
-    public synchronized void deleteType(Type type) {
+    public void deleteType(Type type) {
         sessions.inTransaction(
                 session -> {
                     var items =
                             session.createSelectionQuery(
                                             "from Organization where deleted=false and"
-                                                + " data.type=:type order by id",
+                                                    + " type=:type order by id",
                                             OrganizationEntity.class)
                                     .setParameter("type", type)
                                     .setMaxResults(1)
@@ -79,12 +79,11 @@ public class OrganizationStore implements AutoCloseable {
 
     private Path<?> path(Root<OrganizationEntity> root, String field) {
         return switch (field) {
-            case "id", "creationDate" -> root.get(field);
-            case "coordinates.x" -> root.get("data").get("x");
-            case "coordinates.y" -> root.get("data").get("y");
-            case "postalAddress.street" -> root.get("data").get("street");
-            case "postalAddress.zipCode" -> root.get("data").get("zipCode");
-            default -> root.get("data").get(field);
+            case "coordinates.x" -> root.get("x");
+            case "coordinates.y" -> root.get("y");
+            case "postalAddress.street" -> root.get("street");
+            case "postalAddress.zipCode" -> root.get("zipCode");
+            default -> root.get(field);
         };
     }
 
@@ -94,11 +93,11 @@ public class OrganizationStore implements AutoCloseable {
         var predicates = new ArrayList<Predicate>();
         predicates.add(builder.isFalse(root.get("deleted")));
 
-        for (Condition condition : query.filters()) {
-            Expression field = path(root, condition.field());
-            Object value = condition.value();
+        for (Condition condition : query.filters) {
+            Expression field = path(root, condition.field);
+            Object value = condition.value;
             predicates.add(
-                    switch (condition.operation()) {
+                    switch (condition.operation) {
                         case "eq" -> builder.equal(field, value);
                         case "gt" -> builder.greaterThan(field, (Comparable) value);
                         case "gte" -> builder.greaterThanOrEqualTo(field, (Comparable) value);
@@ -106,8 +105,7 @@ public class OrganizationStore implements AutoCloseable {
                         case "lte" -> builder.lessThanOrEqualTo(field, (Comparable) value);
                         case "contains" -> builder.gt(builder.locate(field, (String) value), 0);
                         case "in" -> field.in((List<?>) value);
-                        default ->
-                                throw new IllegalArgumentException("Неизвестный оператор фильтра");
+                        default -> throw new IllegalArgumentException("Неизвестный оператор фильтра");
                     });
         }
 
@@ -129,7 +127,7 @@ public class OrganizationStore implements AutoCloseable {
                     query.select(root).where(filters(builder, root, request));
 
                     var order = new ArrayList<Order>();
-                    for (String key : request.sort()) {
+                    for (String key : request.sort) {
                         boolean descending = key.startsWith("-");
                         var field = path(root, descending ? key.substring(1) : key);
                         order.add(
@@ -138,14 +136,14 @@ public class OrganizationStore implements AutoCloseable {
                     }
                     order.add(builder.asc(root.get("id")));
                     query.orderBy(order)
-                            .offset((long) (request.page() - 1) * request.size())
-                            .fetch(request.size());
+                            .offset((long) (request.page - 1) * request.size)
+                            .fetch(request.size);
 
                     var items =
                             session.createSelectionQuery(query).getResultList().stream()
                                     .map(OrganizationEntity::toModel)
                                     .toList();
-                    return new OrganizationList(request.page(), request.size(), total, items);
+                    return new OrganizationList(request.page, request.size, total, items);
                 });
     }
 
@@ -154,7 +152,7 @@ public class OrganizationStore implements AutoCloseable {
                 session ->
                         session.createSelectionQuery(
                                         "select count(*) from Organization where deleted=false and"
-                                            + " data.annualTurnover>:value",
+                                                + " annualTurnover>:value",
                                         Long.class)
                                 .setParameter("value", value)
                                 .getSingleResult());

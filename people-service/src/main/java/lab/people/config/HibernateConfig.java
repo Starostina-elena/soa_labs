@@ -6,7 +6,8 @@ import org.hibernate.cfg.Configuration;
 import java.sql.Connection;
 
 public final class HibernateConfig {
-    private HibernateConfig() {}
+    private HibernateConfig() {
+    }
 
     public static SessionFactory create(Class<?>... entities) {
         var config =

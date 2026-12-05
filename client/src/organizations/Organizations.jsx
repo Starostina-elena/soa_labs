@@ -13,14 +13,23 @@ import {
 import OrganizationFields from './OrganizationFields.jsx';
 import OrganizationEditor from './OrganizationEditor.jsx';
 import Merge from './Merge.jsx';
+import ColumnFilter from './ColumnFilter.jsx';
+
+const defaultPageSize = '10';
+const columnLabels = {
+    'coordinates.x': 'X',
+    'coordinates.y': 'Y',
+    annualTurnover: 'Оборот',
+};
+const columnCount = fields.length + 1;
 
 export default function Organizations({ act, busy }) {
     const [items, setItems] = useState([]);
     const [page, setPage] = useState(1);
-    const [size, setSize] = useState('10');
+    const [size, setSize] = useState(defaultPageSize);
     const [total, setTotal] = useState(0);
-    const [applied, setApplied] = useState({ size: '10', sorting: [], filters: [] });
-    const [filters, setFilters] = useState([]);
+    const [applied, setApplied] = useState({ size: defaultPageSize, sorting: [], filters: [] });
+    const [filterColumn, setFilterColumn] = useState(null);
     const [sorting, setSorting] = useState([]);
     const [form, setForm] = useState({ ...emptyOrganization });
     const [editing, setEditing] = useState(null);
@@ -45,15 +54,28 @@ export default function Organizations({ act, busy }) {
     }, []);
     async function open(id) {
         const doc = await api('org', `/organizations/${encodeURIComponent(id)}`);
-        const organization = readOrganization(doc.documentElement);
-        setEditing(organization);
+        setEditing(readOrganization(doc.documentElement));
     }
     function reset() {
         setForm({ ...emptyOrganization });
     }
-    function changeFilter(index, patch) {
-        setFilters(filters.map((f, i) => (i === index ? { ...f, ...patch } : f)));
+    function applyColumnFilters(conditions, onError) {
+        const filters = applied.filters.filter(({ field }) => field !== filterColumn[0]);
+        act(async () => {
+            try {
+                await load(1, { ...applied, filters: [...filters, ...conditions] });
+                setFilterColumn(null);
+            } catch (error) {
+                onError(error);
+            }
+        });
     }
+
+    async function removeOrganization(id) {
+        await api('org', `/organizations/${id}`, 'DELETE');
+        await load();
+    }
+
     function changeSort(index, patch) {
         setSorting(sorting.map((s, i) => (i === index ? { ...s, ...patch } : s)));
     }
@@ -79,128 +101,11 @@ export default function Organizations({ act, busy }) {
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
-                        act(() => load(1, { size, sorting, filters }));
+                        act(() => load(1, { ...applied, size, sorting }));
                     }}
                 >
                     <fieldset disabled={busy}>
-                        <legend>Поиск</legend>
-                        <p className="hint">
-                            Все фильтры применяются одновременно. Сортировка идёт сверху вниз.
-                        </p>
-                        {filters.map((filter, i) => {
-                            const kind = fields.find((f) => f[0] === filter.field)[2];
-                            const operators =
-                                kind === 'string'
-                                    ? [
-                                          ['eq', '='],
-                                          ['contains', 'содержит'],
-                                      ]
-                                    : kind === 'type'
-                                      ? [
-                                            ['eq', '='],
-                                            ['in', 'в списке'],
-                                        ]
-                                      : [
-                                            ['eq', '='],
-                                            ['gt', '>'],
-                                            ['gte', '>='],
-                                            ['lt', '<'],
-                                            ['lte', '<='],
-                                        ];
-                            return (
-                                <div className="row" key={i}>
-                                    <label>
-                                        Поле фильтра
-                                        <select
-                                            value={filter.field}
-                                            onChange={(e) =>
-                                                changeFilter(i, {
-                                                    field: e.target.value,
-                                                    op: 'eq',
-                                                    value: '',
-                                                })
-                                            }
-                                        >
-                                            {fields.map((f) => (
-                                                <option key={f[0]} value={f[0]}>
-                                                    {f[1]}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    <label>
-                                        Условие
-                                        <select
-                                            value={filter.op}
-                                            onChange={(e) =>
-                                                changeFilter(i, { op: e.target.value, value: '' })
-                                            }
-                                        >
-                                            {operators.map((o) => (
-                                                <option key={o[0]} value={o[0]}>
-                                                    {o[1]}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                    <label>
-                                        Значение
-                                        {kind === 'type' && filter.op === 'eq' ? (
-                                            <select
-                                                required
-                                                value={filter.value}
-                                                onChange={(e) =>
-                                                    changeFilter(i, { value: e.target.value })
-                                                }
-                                            >
-                                                <option value="">Выберите тип</option>
-                                                {types.map((t) => (
-                                                    <option key={t} value={t}>
-                                                        {typeNames[t]}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : (
-                                            <input
-                                                required
-                                                value={filter.value}
-                                                onChange={(e) =>
-                                                    changeFilter(i, { value: e.target.value })
-                                                }
-                                                placeholder={
-                                                    kind === 'date'
-                                                        ? '2026-01-01T00:00:00Z'
-                                                        : filter.op === 'in'
-                                                          ? 'PUBLIC, TRUST'
-                                                          : ''
-                                                }
-                                            />
-                                        )}
-                                    </label>
-                                    <button
-                                        type="button"
-                                        className="secondary"
-                                        onClick={() =>
-                                            setFilters(filters.filter((_, index) => index !== i))
-                                        }
-                                    >
-                                        Убрать фильтр
-                                    </button>
-                                </div>
-                            );
-                        })}
-                        <button
-                            type="button"
-                            className="secondary"
-                            onClick={() =>
-                                setFilters([
-                                    ...filters,
-                                    { field: 'name', op: 'contains', value: '' },
-                                ])
-                            }
-                        >
-                            Добавить фильтр
-                        </button>
+                        <legend>Сортировка и размер страницы</legend>
                         {sorting.map((sort, i) => (
                             <div className="row" key={i}>
                                 <label>
@@ -235,7 +140,7 @@ export default function Organizations({ act, busy }) {
                                         setSorting(sorting.filter((_, index) => index !== i))
                                     }
                                 >
-                                    Убрать сортировку
+                                    Убрать поле
                                 </button>
                             </div>
                         ))}
@@ -248,7 +153,7 @@ export default function Organizations({ act, busy }) {
                         </button>
                         <div className="row">
                             <label>
-                                На странице
+                                Записей на странице
                                 <input
                                     type="number"
                                     min="1"
@@ -262,10 +167,10 @@ export default function Organizations({ act, busy }) {
                             <button
                                 type="button"
                                 className="secondary"
-                                onClick={() => {
-                                    setFilters([]);
+                                onClick={() => act(async () => {
+                                    await load(1, { ...applied, sorting: [], filters: [] });
                                     setSorting([]);
-                                }}
+                                })}
                             >
                                 Очистить условия
                             </button>
@@ -277,17 +182,27 @@ export default function Organizations({ act, busy }) {
                     <table>
                         <thead>
                             <tr>
-                                <th>ID</th>
-                                <th>Название</th>
-                                <th>X</th>
-                                <th>Y</th>
-                                <th>Дата создания</th>
-                                <th>Оборот</th>
-                                <th>Полное название</th>
-                                <th>Тип</th>
-                                <th>Улица</th>
-                                <th>Индекс</th>
-                                <th>Действия</th>
+                                {fields.map((column) => {
+                                    const [field, label] = column;
+                                    const count = applied.filters.filter((filter) => filter.field === field).length;
+
+                                    return (
+                                        <th key={field} scope="col">
+                                            {columnLabels[field] ?? label}
+                                            <button
+                                                type="button"
+                                                className={count ? 'filter-button' : 'filter-button secondary'}
+                                                disabled={busy}
+                                                aria-haspopup="dialog"
+                                                aria-label={`Фильтр: ${label}${count ? `, условий: ${count}` : ''}`}
+                                                onClick={() => setFilterColumn(column)}
+                                            >
+                                                {count ? `Фильтр (${count})` : 'Фильтр'}
+                                            </button>
+                                        </th>
+                                    );
+                                })}
+                                <th scope="col">Действия</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -314,14 +229,7 @@ export default function Organizations({ act, busy }) {
                                             disabled={busy}
                                             className="secondary"
                                             onClick={() =>
-                                                act(async () => {
-                                                    await api(
-                                                        'org',
-                                                        `/organizations/${o.id}`,
-                                                        'DELETE',
-                                                    );
-                                                    await load();
-                                                }, 'Организация удалена.')
+                                                act(() => removeOrganization(o.id), 'Организация удалена.')
                                             }
                                         >
                                             Удалить
@@ -331,12 +239,21 @@ export default function Organizations({ act, busy }) {
                             ))}
                             {!items.length && (
                                 <tr>
-                                    <td colSpan="11">Организаций нет</td>
+                                    <td colSpan={columnCount}>Организаций нет</td>
                                 </tr>
                             )}
                         </tbody>
                     </table>
                 </div>
+                {filterColumn && (
+                    <ColumnFilter
+                        column={filterColumn}
+                        filters={applied.filters.filter(({ field }) => field === filterColumn[0])}
+                        busy={busy}
+                        onApply={applyColumnFilters}
+                        onClose={() => setFilterColumn(null)}
+                    />
+                )}
                 <form
                     className="row"
                     onSubmit={(e) => {
@@ -432,7 +349,7 @@ export default function Organizations({ act, busy }) {
                             await api('org', `/organizations/type/${deleteType}`, 'DELETE');
                             reset();
                             await load(1);
-                        }, 'Одна организация этого типа удалена.');
+                        }, 'Организация удалена.');
                     }}
                 >
                     <label>
@@ -446,7 +363,7 @@ export default function Organizations({ act, busy }) {
                         </select>
                     </label>
                     <button disabled={busy} className="secondary">
-                        Удалить одну организацию этого типа
+                        Удалить одну организацию
                     </button>
                 </form>
                 <Merge

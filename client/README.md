@@ -1,32 +1,24 @@
 # Клиент
 
-React и Vite. Node и npm нужны только на Mac для разработки и сборки.
-
-Локальная разработка:
+Для локальной разработки из каталога `client`:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Открыть `http://localhost:5173`. Vite проксирует запросы к двум HTTPS API.
-Адреса и сертификаты прокси задаются в `vite.config.js` или через
-`ORG_API_URL`, `PEOPLE_API_URL`, `ORG_CA_CERT`, `PEOPLE_CA_CERT`.
+Откройте `http://localhost:5173`. Vite отправляет запросы к двум HTTPS-сервисам.
+Их адреса задаются через `ORG_API_URL` и `PEOPLE_API_URL`, пути к сертификатам —
+через `ORG_CA_CERT` и `PEOPLE_CA_CERT`. Значения по умолчанию есть в `vite.config.js`.
 
-Сборка статического WAR для Helios, из папки `client` на Mac:
+## Деплой на Helios
 
-```bash
-VITE_ORG_API_URL='' VITE_PEOPLE_API_URL='https://localhost:38443/orgmanager' npm run build -- --base=/client/
-mkdir -p target
-jar --create --file target/client.war -C dist .
-```
+На Mac из корня проекта запустите `bash deploy-helios.sh`. Нужны SSH-доступ к
+`s414257@se.ifmo.ru` и настроенная `~/.pgpass` на Helios.
 
-`target/client.war` развёртывается в Payara с контекстом `/client`.
-Node на Helios не требуется. При открытии через SSH-туннель адрес клиента:
-`https://localhost:22081/client/`. Браузер должен доверять сертификатам
-Payara и WildFly. В сервисе людей разрешён CORS для этого адреса;
-другой origin задаётся параметром JVM `-Dclient.origin=...`.
+Клиент открывается по адресу `https://se.ifmo.ru/~s414257/soa/`.
+`api.php` передаёт запросы по HTTPS двум Java-сервисам на Helios. Для
+изменения и удаления браузер отправляет `POST` с заголовком
+`X-HTTP-Method-Override`, а шлюз передаёт в Java `PATCH` или `DELETE`.
 
-В `src`: `api` — запросы и преобразование XML; `organizations` — список и формы
-организаций, включая объединение; `people` — список и формы сотрудников.
-`App.jsx` содержит вкладки, состояние загрузки и сообщения.
+Скрипт проверяет страницу, оба API и передачу методов на недопустимом ID.

@@ -1,0 +1,11 @@
+embed-server --server-config=standalone-local.xml --std-out=echo
+/subsystem=elytron/key-store=labKS:add(path=/certs/server.p12,type=PKCS12,credential-reference={clear-text=changeit})
+/subsystem=elytron/key-manager=labKM:add(key-store=labKS,credential-reference={clear-text=changeit})
+/subsystem=elytron/server-ssl-context=labSSC:add(key-manager=labKM)
+/subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=ssl-context,value=labSSC)
+/subsystem=remoting/http-connector=http-remoting-connector:write-attribute(name=connector-ref,value=https)
+/subsystem=undertow/server=default-server/http-listener=default:remove
+/subsystem=io/worker=default:write-attribute(name=io-threads,value=1)
+/subsystem=io/worker=default:write-attribute(name=task-core-threads,value=2)
+/subsystem=io/worker=default:write-attribute(name=task-max-threads,value=8)
+stop-embedded-server

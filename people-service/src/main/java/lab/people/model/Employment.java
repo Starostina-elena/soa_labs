@@ -3,6 +3,7 @@ package lab.people.model;
 import jakarta.persistence.*;
 
 import java.io.Serializable;
+import java.util.Objects;
 
 @Entity
 @Table(name = "person_organizations")
@@ -16,9 +17,31 @@ public class Employment {
     @Column(name = "organization_id")
     public Long organizationId;
 
-    public record Key(Long personId, Long organizationId) implements Serializable {}
+    public static class Key implements Serializable {
+        public Long personId;
+        public Long organizationId;
 
-    public Employment() {}
+        public Key() {
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (!(other instanceof Key)) {
+                return false;
+            }
+            Key key = (Key) other;
+            return Objects.equals(personId, key.personId)
+                    && Objects.equals(organizationId, key.organizationId);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(personId, organizationId);
+        }
+    }
+
+    public Employment() {
+    }
 
     public Employment(long personId, long organizationId) {
         this.personId = personId;

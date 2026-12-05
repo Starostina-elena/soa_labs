@@ -24,16 +24,46 @@ public class OrganizationEntity {
 
     public boolean deleted;
 
-    @Embedded public Input data;
+    public String name;
+    public long x;
+    public long y;
 
-    public OrganizationEntity() {}
+    @Column(name = "turnover")
+    public float annualTurnover;
+
+    @Column(name = "full_name")
+    public String fullName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "org_type")
+    public Type type;
+
+    public String street;
+
+    @Column(name = "zip_code")
+    public String zipCode;
+
+    public OrganizationEntity() {
+    }
 
     public OrganizationEntity(Input data) {
         created = OffsetDateTime.now(ZoneOffset.UTC).toString();
-        this.data = data;
+        setData(data);
+    }
+
+    public void setData(Input data) {
+        name = data.name;
+        x = data.x;
+        y = data.y;
+        annualTurnover = data.annualTurnover;
+        fullName = data.fullName;
+        type = data.type;
+        street = data.street;
+        zipCode = data.zipCode;
     }
 
     public Organization toModel() {
+        Input data = new Input(name, x, y, annualTurnover, fullName, type, street, zipCode);
         return new Organization(id, OffsetDateTime.parse(created), deleted, data);
     }
 }

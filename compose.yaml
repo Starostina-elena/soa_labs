@@ -1,0 +1,109 @@
+name: soa-lab2
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: studs
+      POSTGRES_USER: s414257
+      POSTGRES_PASSWORD: lab
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./docker/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./db_init.sql:/db_init.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U s414257 -d studs]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  certificates:
+    image: soa-lab2-certificates
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    command: [sh, /certificates.sh]
+    volumes:
+      - certificates:/certs
+
+  organizations:
+    build:
+      context: .
+      dockerfile: organizations-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/studs?currentSchema=s414257
+      DB_USER: s414257
+      PGPASSFILE: /etc/soa.pgpass
+      _JAVA_OPTIONS: -Xms64m -Xmx384m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC
+    configs:
+      - source: pgpass
+        target: /etc/soa.pgpass
+    volumes:
+      - certificates:/certs:ro
+    ports:
+      - 127.0.0.1:22481:8181
+    depends_on:
+      db:
+        condition: service_healthy
+      certificates:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD-SHELL, "curl --fail --silent --cacert /certs/server.crt -H 'Content-Type: application/xml' -d '<organizationListRequest/>' https://localhost:8181/organizations/search > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      start_period: 60s
+      retries: 12
+
+  people:
+    build:
+      context: .
+      dockerfile: people-service/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/studs?currentSchema=s414257
+      DB_USER: s414257
+      PGPASSFILE: /etc/soa.pgpass
+      _JAVA_OPTIONS: -Xms64m -Xmx384m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC
+      JAVA_OPTS: -Dorg.jboss.as.server.max-threads=8 -Djboss.msc.max.threads=2 -Djava.net.preferIPv4Stack=true
+    configs:
+      - source: pgpass
+        target: /etc/soa.pgpass
+    volumes:
+      - certificates:/certs:ro
+    ports:
+      - 127.0.0.1:22484:8443
+    depends_on:
+      organizations:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, curl --fail --silent --cacert /certs/server.crt https://localhost:8443/orgmanager/persons > /dev/null]
+      interval: 10s
+      timeout: 10s
+      start_period: 60s
+      retries: 12
+
+  client:
+    image: soa-lab2-client
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    volumes:
+      - certificates:/certs:ro
+    ports:
+      - 127.0.0.1:22443:8443
+    depends_on:
+      people:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, curl --fail --silent --cacert /certs/server.crt https://localhost:8443/ > /dev/null]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+configs:
+  pgpass:
+    content: |
+      db:5432:studs:s414257:lab
+
+volumes:
+  database:
+  certificates:

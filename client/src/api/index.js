@@ -38,24 +38,36 @@ const escape = (value) =>
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&apos;');
 
-export const tag = (name, value) => `<${name}>${escape(value)}</${name}>`;
+const tag = (name, value) => `<${name}>${escape(value)}</${name}>`;
 
 const wrap = (name, xml) => `<${name}>${xml}</${name}>`;
 
 export const text = (element, name) => element?.querySelector(name)?.textContent ?? '';
 
+function requestUrl(service, path) {
+    const config = window.LAB_API;
+    if (config?.gateway) {
+        const url = new URL(config.gateway, window.location.origin);
+        url.searchParams.set('service', service);
+        url.searchParams.set('path', path);
+        return url;
+    }
+
+    const defaultBase = service === 'org'
+        ? import.meta.env.VITE_ORG_API_URL ?? '/api/org'
+        : import.meta.env.VITE_PEOPLE_API_URL ?? '/api/people';
+    return `${config?.[service] ?? defaultBase}${path}`;
+}
+
 export async function api(service, path, method = 'GET', body) {
+    const usePost = window.LAB_API?.gateway && (method === 'PATCH' || method === 'DELETE');
     let response;
     try {
-        const base =
-            window.LAB_API?.[service] ??
-            (service === 'org'
-                ? (import.meta.env.VITE_ORG_API_URL ?? '/api/org')
-                : (import.meta.env.VITE_PEOPLE_API_URL ?? '/api/people'));
-        response = await fetch(`${base}${path}`, {
-            method,
+        response = await fetch(requestUrl(service, path), {
+            method: usePost ? 'POST' : method,
             headers: {
                 Accept: 'application/xml',
+                ...(usePost ? { 'X-HTTP-Method-Override': method } : {}),
                 ...(body !== undefined ? { 'Content-Type': 'application/xml' } : {}),
             },
             body,
@@ -63,7 +75,7 @@ export async function api(service, path, method = 'GET', body) {
         });
     } catch {
         throw new Error(
-            'Не удалось дождаться ответа. Проверьте соединение. Перед повтором создания обновите список: запрос мог успеть выполниться.',
+            'Сервис не ответил. Если вы создавали запись, обновите список перед повторной попыткой.',
         );
     }
     const bodyText = await response.text();
@@ -80,7 +92,9 @@ export async function api(service, path, method = 'GET', body) {
         error.details = details;
         throw error;
     }
-    if (document?.querySelector('parsererror')) throw new Error('Сервис вернул некорректный XML.');
+    if (document?.querySelector('parsererror')) {
+        throw new Error('Сервис вернул некорректный XML.');
+    }
     return document;
 }
 
@@ -111,11 +125,12 @@ export function readOrganization(e) {
     };
 }
 
+function commaSeparated(value) {
+    return value.split(',').map((item) => item.trim()).filter(Boolean);
+}
+
 export function personXml(name, organizationIds) {
-    const ids = organizationIds
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+    const ids = commaSeparated(organizationIds);
     return wrap(
         'person',
         tag('name', name) +
@@ -138,21 +153,22 @@ export function readPerson(e) {
 export function searchXml(page, size, sorting, filters) {
     const tree = {};
     for (const filter of filters) {
-        if (!filter.value.trim())
-            throw new Error('Заполните значение каждого фильтра или удалите пустую строку.');
+        if (!filter.value.trim()) {
+            throw new Error('Укажите значение фильтра.');
+        }
         const path = filter.field.split('.');
         let node = tree;
-        for (const part of path) node = node[part] ??= {};
-        if (node[filter.op] !== undefined)
+        for (const part of path) {
+            node = node[part] ??= {};
+        }
+        if (node[filter.op] !== undefined) {
             throw new Error(`Фильтр ${filter.field} с условием ${filter.op} уже задан.`);
+        }
         node[filter.op] =
             filter.op === 'in'
                 ? wrap(
                       'in',
-                      filter.value
-                          .split(',')
-                          .map((s) => s.trim())
-                          .filter(Boolean)
+                      commaSeparated(filter.value)
                           .map((type) => tag('type', type))
                           .join(''),
                   )

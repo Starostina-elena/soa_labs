@@ -1,6 +1,6 @@
 # Сервис сотрудников
 
-Java 17, Spring MVC, WildFly 35, Hibernate 6.6, PostgreSQL. API: `../docs/swagger/people-openapi.yaml`.
+Java 17, Spring MVC, WildFly, Hibernate 6.6, PostgreSQL. API: `../docs/swagger/people-openapi.yaml`.
 
 Сборка: `mvn package`. Результат: `target/orgmanager.war`, контекст `/orgmanager`.
 Подключение к БД: `DB_URL`, `DB_USER`, `PGPASSFILE`, как в сервисе организаций.
@@ -18,11 +18,4 @@ Java 17, Spring MVC, WildFly 35, Hibernate 6.6, PostgreSQL. API: `../docs/swagge
 HTTPS и сертификат настраиваются в WildFly; HTTP-listener должен быть отключён.
 На Helios все новые слушающие порты должны быть от 16384.
 
-Пакеты: `config` — настройка Spring; `api` — REST, проверка запросов и ошибки;
-`model` — структуры данных и сущности; `service` — операции с сотрудниками и объединение;
-`repository` — операции Hibernate; `client` — HTTPS-запросы к сервису организаций.
-
-`config/HibernateConfig.java` задаёт подключение и режим `validate`: Hibernate проверяет
-таблицы, но не создаёт и не меняет их. Пароль читает PostgreSQL-драйвер из `.pgpass`.
-
-База данных — `studs`, схема таблиц — `s414257` (выбрана через `currentSchema` в JDBC URL).
+Hibernate работает в режиме `validate`: проверяет схему, не меняя таблицы.

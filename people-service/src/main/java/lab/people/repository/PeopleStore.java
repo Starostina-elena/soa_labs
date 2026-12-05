@@ -29,7 +29,7 @@ public final class PeopleStore implements AutoCloseable {
         var ids =
                 session.createSelectionQuery(
                                 "select organizationId from Employment where personId=:id order by"
-                                    + " organizationId",
+                                        + " organizationId",
                                 Long.class)
                         .setParameter("id", person.id)
                         .getResultList();
@@ -52,8 +52,8 @@ public final class PeopleStore implements AutoCloseable {
                             session
                                     .createSelectionQuery(
                                             "from Employment e join Person p on p.id=e.personId"
-                                                + " where p.deleted=false order by"
-                                                + " e.organizationId",
+                                                    + " where p.deleted=false order by"
+                                                    + " e.organizationId",
                                             Employment.class)
                                     .getResultList()
                                     .stream()
@@ -81,9 +81,9 @@ public final class PeopleStore implements AutoCloseable {
         return sessions.fromTransaction(
                 session -> {
                     var person = new PersonEntity();
-                    person.name = input.name();
+                    person.name = input.name;
                     session.persist(person);
-                    links(session, person.id, input.organizationIds());
+                    links(session, person.id, input.organizationIds);
                     return view(session, person);
                 });
     }
@@ -92,8 +92,8 @@ public final class PeopleStore implements AutoCloseable {
         return sessions.fromTransaction(
                 session -> {
                     var person = find(session, id);
-                    person.name = input.name();
-                    links(session, id, input.organizationIds());
+                    person.name = input.name;
+                    links(session, id, input.organizationIds);
                     return view(session, person);
                 });
     }
@@ -116,9 +116,9 @@ public final class PeopleStore implements AutoCloseable {
                 session -> {
                     session.createMutationQuery(
                                     "insert into Employment (personId,organizationId) select"
-                                        + " distinct e.personId,:target from Employment e join"
-                                        + " Person p on p.id=e.personId where p.deleted=false and"
-                                        + " e.organizationId in (:a,:b)")
+                                            + " distinct e.personId,:target from Employment e join"
+                                            + " Person p on p.id=e.personId where p.deleted=false and"
+                                            + " e.organizationId in (:a,:b)")
                             .setParameter("target", newOrganizationId)
                             .setParameter("a", a)
                             .setParameter("b", b)

@@ -5,3 +5,4 @@
 **/*.p12
 **/*.jks
 .DS_Store
+.idea

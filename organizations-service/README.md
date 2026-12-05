@@ -16,10 +16,4 @@ export PGPASSFILE="$HOME/.pgpass"
 HTTPS и сертификат настраиваются в Payara; HTTP-listener должен быть отключён.
 На Helios все новые слушающие порты должны быть от 16384.
 
-Пакеты: `config` — запуск JAX-RS; `api` — REST, проверка запросов и ошибки;
-`model` — структуры данных и сущности; `repository` — операции Hibernate и поиск через Criteria API.
-
-`config/HibernateConfig.java` задаёт подключение и режим `validate`: Hibernate проверяет
-таблицы, но не создаёт и не меняет их. Пароль читает PostgreSQL-драйвер из `.pgpass`.
-
-База данных — `studs`, схема таблиц — `s414257` (выбрана через `currentSchema` в JDBC URL).
+Hibernate работает в режиме `validate`: проверяет схему, не меняя таблицы.

@@ -124,8 +124,51 @@ label {
 
 table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     background: white;
+}
+
+.organizations-table {
+    min-width: 1080px;
+}
+
+.organizations-table th:nth-child(1),
+.organizations-table th:nth-child(3),
+.organizations-table th:nth-child(4) {
+    width: 78px;
+}
+
+.organizations-table th:nth-child(5) {
+    width: 164px;
+}
+
+.organizations-table th:nth-child(6) {
+    width: 90px;
+}
+
+.organizations-table th:nth-child(8) {
+    width: 110px;
+}
+
+.organizations-table th:nth-child(10) {
+    width: 94px;
+}
+
+.people-table {
+    min-width: 480px;
+}
+
+.people-table th:first-child {
+    width: 68px;
+}
+
+.people-table th:nth-child(2) {
+    width: 28%;
+}
+
+.table-wrap th:last-child {
+    width: 174px;
 }
 
 th,
@@ -138,7 +181,12 @@ td {
 }
 
 th {
+    box-sizing: border-box;
     background: #dce6dc;
+}
+
+td {
+    line-height: 1.35;
 }
 
 .column-sort {
@@ -206,6 +254,7 @@ th {
 td button {
     font-size: 13px;
     padding: 5px 8px;
+    white-space: nowrap;
 }
 
 .hint {

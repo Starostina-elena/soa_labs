@@ -139,7 +139,7 @@ export default function Organizations({ act, busy }) {
                 </form>
                 <p>Найдено: {total}</p>
                 <div className="table-wrap">
-                    <table>
+                    <table className="organizations-table">
                         <thead>
                             <tr>
                                 {fields.map((column) => {

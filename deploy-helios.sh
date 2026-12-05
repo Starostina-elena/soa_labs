@@ -43,7 +43,6 @@ set -eu
 mkdir -p "$HOME/soa-lab2"
 cd "$HOME/soa-lab2"
 
-# Старые версии скрипта оставляют этот архив при неудачной загрузке.
 rm -f wildfly27.tar.gz
 if [ ! -x wildfly-27.0.1.Final/bin/standalone.sh ] || [ ! -s wildfly-27.0.1.Final/jboss-modules.jar ]; then
     if [ -e wildfly-27.0.1.Final ]; then
@@ -65,7 +64,6 @@ if grep -Fxq wildfly <<<"$runtime"; then
         mv "$package/wildfly27.tar.gz.tmp" "$package/wildfly27.tar.gz"
     fi
 
-    # tar распаковывает поток, поэтому архив не занимает место на Helios.
     if ! ssh -p 2222 "${ssh_opts[@]}" "$helios" '
         set -eu
         cd "$HOME/soa-lab2"

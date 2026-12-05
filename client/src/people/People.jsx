@@ -51,7 +51,7 @@ export default function People({ act, busy }) {
                     Обновить список
                 </button>
                 <div className="table-wrap">
-                    <table>
+                    <table className="people-table">
                         <thead>
                             <tr>
                                 <th>ID</th>

@@ -1,3 +1,0 @@
-CREATE SCHEMA AUTHORIZATION s414257;
-
-\i /db_init.sql

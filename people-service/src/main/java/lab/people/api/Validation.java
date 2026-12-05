@@ -7,6 +7,7 @@ import lab.people.model.OrganizationData;
 import lab.people.model.PersonData;
 import lab.people.model.PersonInput;
 import lab.people.model.Type;
+import org.springframework.validation.BindingResult;
 
 final class Validation {
     private final List<Detail> errors = new ArrayList<>();
@@ -15,17 +16,14 @@ final class Validation {
         errors.add(new Detail(field, message));
     }
 
-    private String string(String value, String field, boolean required, boolean nonempty) {
-        if (value == null) {
-            if (required) error(field, "Обязательное поле");
-        } else if (nonempty && value.isEmpty()) {
-            error(field, "Строка не должна быть пустой");
+    void addErrors(BindingResult result) {
+        for (var field : result.getFieldErrors()) {
+            error(field.getField(), field.getDefaultMessage());
         }
-        return value;
     }
 
-    Float decimal(String value, String field, boolean required) {
-        if (string(value, field, required, false) == null) return null;
+    Float decimal(String value, String field) {
+        if (value == null) return null;
         float number;
         try {
             number = Float.parseFloat(value.trim());
@@ -45,10 +43,6 @@ final class Validation {
             error(field, "Допустимы PUBLIC, TRUST, OPEN_JOINT_STOCK_COMPANY");
             return null;
         }
-    }
-
-    void readOnly(Object value, String field) {
-        if (value != null) error(field, "Поле доступно только для чтения");
     }
 
     void finish() {
@@ -87,34 +81,14 @@ final class Validation {
             error("body", "Тело запроса обязательно");
             return null;
         }
-        readOnly(data.id, "id");
-        readOnly(data.creationDate, "creationDate");
-        readOnly(data.deleted, "deleted");
-        String name = string(data.name, "name", true, true);
-        Long x = null;
-        Integer y = null;
-        if (data.coordinates == null) {
-            error("coordinates", "Обязательное поле");
-        } else {
-            x = data.coordinates.x;
-            y = data.coordinates.y;
-            if (x == null) error("coordinates.x", "Обязательное поле");
-            if (y == null) error("coordinates.y", "Обязательное поле");
-            if (x != null && x > 775) error("coordinates.x", "Должно быть <= 775");
-        }
-        Float turnover = decimal(data.annualTurnover, "annualTurnover", true);
+        Float turnover = decimal(data.annualTurnover, "annualTurnover");
         if (turnover != null && turnover <= 0) error("annualTurnover", "Должно быть > 0");
-        String fullName = string(data.fullName, "fullName", true, false);
         Type type = type(data.type, "type");
-        String street = null, zipCode = null;
-        if (data.postalAddress == null) {
-            error("postalAddress", "Обязательное поле");
-        } else {
-            street = string(data.postalAddress.street, "postalAddress.street", true, true);
-            zipCode = string(data.postalAddress.zipCode, "postalAddress.zipCode", true, false);
-        }
         if (!errors.isEmpty()) return null;
-        return new OrganizationData(name, x, y, turnover, fullName, type, street, zipCode);
+
+        var coordinates = data.coordinates;
+        var address = data.postalAddress;
+        return new OrganizationData(data.name, coordinates.x, coordinates.y, turnover, data.fullName, type, address.street, address.zipCode);
     }
 
     PersonInput personInput(PersonData data) {
@@ -122,20 +96,8 @@ final class Validation {
             error("body", "Тело запроса обязательно");
             return null;
         }
-        readOnly(data.id, "id");
-        readOnly(data.deleted, "deleted");
-        readOnly(data.organizations, "organizations");
-        String name = string(data.name, "name", true, true);
-        var ids = new LinkedHashSet<Long>();
-        if (data.organizationIds != null) {
-            for (int i = 0; i < data.organizationIds.size(); i++) {
-                String field = "organizationIds[" + i + "]";
-                Long id = data.organizationIds.get(i);
-                if (id == null) error(field, "Обязательное поле");
-                else if (id < 1) error(field, "ID должен быть >= 1");
-                else ids.add(id);
-            }
-        }
-        return new PersonInput(name, List.copyOf(ids));
+        if (!errors.isEmpty()) return null;
+        var ids = data.organizationIds == null ? List.<Long>of() : data.organizationIds.stream().distinct().toList();
+        return new PersonInput(data.name, ids);
     }
 }

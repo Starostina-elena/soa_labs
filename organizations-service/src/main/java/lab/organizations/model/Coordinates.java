@@ -1,5 +1,7 @@
 package lab.organizations.model;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotNull;
 import jakarta.xml.bind.annotation.XmlAccessType;
 import jakarta.xml.bind.annotation.XmlAccessorType;
 import jakarta.xml.bind.annotation.XmlElement;
@@ -7,8 +9,11 @@ import jakarta.xml.bind.annotation.XmlTransient;
 
 @XmlAccessorType(XmlAccessType.FIELD)
 public class Coordinates {
+    @NotNull(message = "Обязательное поле")
+    @Max(value = 775, message = "Должно быть <= 775")
     public Long x;
 
+    @NotNull(message = "Обязательное поле")
     @XmlTransient
     public Integer y;
 

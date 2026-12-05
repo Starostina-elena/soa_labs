@@ -4,6 +4,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 
+import jakarta.validation.Validator;
 import lab.organizations.model.Detail;
 import lab.organizations.model.Input;
 import lab.organizations.model.OrganizationData;
@@ -16,17 +17,17 @@ public final class Validation {
         errors.add(new Detail(field, message));
     }
 
-    String string(String value, String field, boolean required, boolean nonempty) {
-        if (value == null) {
-            if (required) error(field, "Обязательное поле");
-        } else if (nonempty && value.isEmpty()) {
-            error(field, "Строка не должна быть пустой");
+    void validate(Validator validator, Object body) {
+        for (var violation : validator.validate(body)) {
+            error(violation.getPropertyPath().toString(), violation.getMessage());
         }
-        return value;
     }
 
     Float decimal(String value, String field, boolean required) {
-        if (string(value, field, required, false) == null) return null;
+        if (value == null) {
+            if (required) error(field, "Обязательное поле");
+            return null;
+        }
         float number;
         try {
             number = Float.parseFloat(value.trim());
@@ -57,10 +58,6 @@ public final class Validation {
         }
     }
 
-    void readOnly(Object value, String field) {
-        if (value != null) error(field, "Поле доступно только для чтения");
-    }
-
     void finish() {
         if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
     }
@@ -84,38 +81,19 @@ public final class Validation {
         return null;
     }
 
-    Input input(OrganizationData data) {
+    Input input(OrganizationData data, Validator validator) {
         if (data == null) {
             error("body", "Тело запроса обязательно");
             return null;
         }
-        readOnly(data.id, "id");
-        readOnly(data.creationDate, "creationDate");
-        readOnly(data.deleted, "deleted");
-        String name = string(data.name, "name", true, true);
-        Long x = null;
-        Integer y = null;
-        if (data.coordinates == null) {
-            error("coordinates", "Обязательное поле");
-        } else {
-            x = data.coordinates.x;
-            y = data.coordinates.y;
-            if (x == null) error("coordinates.x", "Обязательное поле");
-            if (y == null) error("coordinates.y", "Обязательное поле");
-            if (x != null && x > 775) error("coordinates.x", "Должно быть <= 775");
-        }
-        Float turnover = decimal(data.annualTurnover, "annualTurnover", true);
+        validate(validator, data);
+        Float turnover = decimal(data.annualTurnover, "annualTurnover", false);
         if (turnover != null && turnover <= 0) error("annualTurnover", "Должно быть > 0");
-        String fullName = string(data.fullName, "fullName", true, false);
         Type type = type(data.type, "type");
-        String street = null, zipCode = null;
-        if (data.postalAddress == null) {
-            error("postalAddress", "Обязательное поле");
-        } else {
-            street = string(data.postalAddress.street, "postalAddress.street", true, true);
-            zipCode = string(data.postalAddress.zipCode, "postalAddress.zipCode", true, false);
-        }
         if (!errors.isEmpty()) return null;
-        return new Input(name, x, y, turnover, fullName, type, street, zipCode);
+
+        var coordinates = data.coordinates;
+        var address = data.postalAddress;
+        return new Input(data.name, coordinates.x, coordinates.y, turnover, data.fullName, type, address.street, address.zipCode);
     }
 }

@@ -1,5 +1,6 @@
 package lab.organizations.api;
 
+import jakarta.validation.Validator;
 import lab.organizations.model.Condition;
 import lab.organizations.model.Filters;
 import lab.organizations.model.LongRange;
@@ -19,12 +20,11 @@ final class Search {
 
     static final Set<String> FIELDS = Set.of("id", "name", "coordinates.x", "coordinates.y", "creationDate", "annualTurnover", "fullName", "type", "postalAddress.street", "postalAddress.zipCode");
 
-    static SearchQuery parse(OrganizationListRequest request) {
+    static SearchQuery parse(OrganizationListRequest request, Validator validator) {
         var result = new Search();
         if (request == null) return new SearchQuery(1, 10, List.of(), List.of());
         var validation = new Validation();
-        int page = pageNumber(request.page, "page", 1, validation);
-        int size = pageNumber(request.size, "size", 10, validation);
+        validation.validate(validator, request);
         for (String key : request.sort) {
             if (key != null && FIELDS.contains(key.startsWith("-") ? key.substring(1) : key)) result.sort.add(key);
             else validation.error("sort", "Неизвестное поле сортировки: " + key);
@@ -32,29 +32,24 @@ final class Search {
         Filters f = request.filters;
         if (f != null) {
             result.longRange(f.id, "id");
-            result.strings(f.name, "name", validation);
+            result.strings(f.name, "name");
             result.range(f.creationDate, "creationDate", validation);
             result.range(f.annualTurnover, "annualTurnover", validation);
-            result.strings(f.fullName, "fullName", validation);
+            result.strings(f.fullName, "fullName");
             result.types(f.type, validation);
             if (f.coordinates != null) {
                 result.longRange(f.coordinates.x, "coordinates.x");
                 result.longRange(f.coordinates.y, "coordinates.y");
             }
             if (f.postalAddress != null) {
-                result.strings(f.postalAddress.street, "postalAddress.street", validation);
-                result.strings(f.postalAddress.zipCode, "postalAddress.zipCode", validation);
+                result.strings(f.postalAddress.street, "postalAddress.street");
+                result.strings(f.postalAddress.zipCode, "postalAddress.zipCode");
             }
         }
         validation.finish();
+        int page = request.page == null ? 1 : request.page.intValue();
+        int size = request.size == null ? 10 : request.size.intValue();
         return new SearchQuery(page, size, result.sort, result.filters);
-    }
-
-    private static int pageNumber(Long value, String field, int fallback, Validation validation) {
-        if (value == null) return fallback;
-        if (value >= 1 && value <= Integer.MAX_VALUE) return value.intValue();
-        validation.error(field, "Должно быть от 1 до 2147483647");
-        return fallback;
     }
 
     private void range(Range filter, String field, Validation validation) {
@@ -84,12 +79,10 @@ final class Search {
         if (range.lte != null) filters.add(new Condition(field, "lte", range.lte));
     }
 
-    private void strings(StringFilter filter, String field, Validation validation) {
+    private void strings(StringFilter filter, String field) {
         if (filter == null) return;
-        String equal = validation.string(filter.eq, "filters." + field + ".eq", false, true);
-        String contains = validation.string(filter.contains, "filters." + field + ".contains", false, true);
-        if (equal != null) filters.add(new Condition(field, "eq", equal));
-        if (contains != null) filters.add(new Condition(field, "contains", contains));
+        if (filter.eq != null) filters.add(new Condition(field, "eq", filter.eq));
+        if (filter.contains != null) filters.add(new Condition(field, "contains", filter.contains));
     }
 
     private void types(TypeFilter filter, Validation validation) {

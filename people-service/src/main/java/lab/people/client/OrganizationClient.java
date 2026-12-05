@@ -25,7 +25,7 @@ public final class OrganizationClient {
     public OrganizationClient(String baseUrl) {
         URI base = URI.create(baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
         if (!"https".equals(base.getScheme()) || base.getHost() == null || base.getUserInfo() != null || base.getQuery() != null || base.getFragment() != null)
-            throw new IllegalArgumentException("organizations.url должен быть HTTPS base URL без credentials/query/fragment");
+            throw new IllegalArgumentException("ORG_API_URL должен быть HTTPS base URL без credentials/query/fragment");
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
         var factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(Duration.ofSeconds(8));

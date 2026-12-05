@@ -2,8 +2,6 @@ package lab.people.api;
 
 import java.util.List;
 import java.util.ResourceBundle;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import lab.people.model.Detail;
 import lab.people.model.ErrorData;
@@ -22,14 +20,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class Errors extends ResponseEntityExceptionHandler {
-    private static final Logger LOG = Logger.getLogger(Errors.class.getName());
     private static final ResourceBundle MESSAGES = ResourceBundle.getBundle("people-errors");
 
     @ExceptionHandler(ApiException.class)
     @Nullable
     public ResponseEntity<Object> apiError(ApiException exception, WebRequest request) {
         var error = new ErrorData(exception.getMessage(), exception.getDetails());
-        return xmlError(exception, error, HttpHeaders.EMPTY, HttpStatusCode.valueOf(exception.getStatus()), request);
+        return super.handleExceptionInternal(exception, error, HttpHeaders.EMPTY, HttpStatusCode.valueOf(exception.getStatus()), request);
     }
 
     @ExceptionHandler(RestClientException.class)
@@ -49,28 +46,28 @@ public class Errors extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         String message = MESSAGES.getString("invalidXml");
         var error = new ErrorData(message, List.of(new Detail("body", message)));
-        return xmlError(exception, error, headers, status, request);
+        return super.handleExceptionInternal(exception, error, headers, status, request);
     }
 
     @Override
     @Nullable
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, @Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         if (status.is5xxServerError()) {
-            LOG.log(Level.SEVERE, "Request failed with HTTP " + status.value(), exception);
+            logger.error("Request failed with HTTP " + status.value(), exception);
         }
         String key = "http." + status.value();
         if (!MESSAGES.containsKey(key)) {
             key = status.is5xxServerError() ? "unexpected" : "requestFailed";
         }
         var error = new ErrorData(MESSAGES.getString(key), List.of());
-        return xmlError(exception, error, headers, status, request);
+        return super.handleExceptionInternal(exception, error, headers, status, request);
     }
 
-    @Nullable
-    private ResponseEntity<Object> xmlError(Exception exception, ErrorData error, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(@Nullable Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         var xmlHeaders = new HttpHeaders();
         xmlHeaders.putAll(headers);
         xmlHeaders.setContentType(MediaType.APPLICATION_XML);
-        return super.handleExceptionInternal(exception, error, xmlHeaders, status, request);
+        return super.createResponseEntity(body, xmlHeaders, status, request);
     }
 }

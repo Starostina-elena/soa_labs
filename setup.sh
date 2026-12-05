@@ -28,11 +28,11 @@ test -r "$LAB_DIR/.env" || fail "Missing configuration: $LAB_DIR/.env"
 set -a
 . "$LAB_DIR/.env"
 set +a
+: "${ORG_API_URL:?Укажите ORG_API_URL в .env}"
+: "${CLIENT_ORIGIN:?Укажите CLIENT_ORIGIN в .env}"
 PGPASSFILE=${PGPASSFILE:-"$HOME/.pgpass"}
 WILDFLY_HOME="$LAB_DIR/wildfly-27.0.1.Final"
-ORG_API_URL=https://localhost:32481
 PEOPLE_API_URL=https://localhost:32484/orgmanager
-PUBLIC_ORIGIN=https://se.ifmo.ru
 key_store="$LAB_DIR/tls/direct-api.p12"
 trust_store="$LAB_DIR/tls/organizations-trust.p12"
 certificate="$LAB_DIR/server-cert.pem"
@@ -164,9 +164,7 @@ mv "$deployments/orgmanager.war.tmp" "$deployments/orgmanager.war"
 touch "$deployments/orgmanager.war.dodeploy"
 JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$trust_store -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12" \
     nohup "$WILDFLY_HOME/bin/standalone.sh" -c standalone-lab.xml -b 127.0.0.1 -bmanagement 127.0.0.1 \
-    -Djboss.socket.binding.port-offset=24041 \
-    -Dorganizations.url="$ORG_API_URL" \
-    -Dclient.origin="$PUBLIC_ORIGIN" > "$LAB_DIR/wildfly.log" 2>&1 < /dev/null &
+    -Djboss.socket.binding.port-offset=24041 > "$LAB_DIR/wildfly.log" 2>&1 < /dev/null &
 wildfly_pid=$!
 pause
 
@@ -202,5 +200,5 @@ cat > "$LAB_DIR/lab-env.sh" <<EOF
 export LAB_DIR='$LAB_DIR'
 export ORG_API_URL='$ORG_API_URL'
 export PEOPLE_API_URL='$PEOPLE_API_URL'
-export CLIENT_ORIGIN='$PUBLIC_ORIGIN'
+export CLIENT_ORIGIN='$CLIENT_ORIGIN'
 EOF

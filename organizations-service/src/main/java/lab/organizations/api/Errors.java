@@ -3,11 +3,14 @@ package lab.organizations.api;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.xml.bind.UnmarshalException;
-import jakarta.ws.rs.core.*;
-import jakarta.ws.rs.ext.*;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.ext.ExceptionMapper;
+import jakarta.ws.rs.ext.Provider;
 
 import java.util.List;
-import java.util.logging.*;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import lab.organizations.model.Detail;
 import lab.organizations.model.ErrorData;
@@ -32,14 +35,17 @@ public class Errors implements ExceptionMapper<Exception> {
                 case 415 -> "Используйте Content-Type: application/xml";
                 default -> "Некорректный HTTP-запрос";
             };
-            Response mapped = response(status, message, List.of());
-            return Response.fromResponse(mapped).allow(web.getResponse().getAllowedMethods()).build();
+            return xml(Response.status(status).allow(web.getResponse().getAllowedMethods()), message, List.of());
         }
         LOG.log(Level.SEVERE, "Ошибка обработки запроса", exception);
         return response(500, "Внутренняя ошибка сервиса", List.of());
     }
 
     static Response response(int status, String message, List<Detail> errors) {
-        return Response.status(status).type(MediaType.APPLICATION_XML_TYPE).entity(new ErrorData(message, errors)).build();
+        return xml(Response.status(status), message, errors);
+    }
+
+    private static Response xml(Response.ResponseBuilder response, String message, List<Detail> details) {
+        return response.type(MediaType.APPLICATION_XML_TYPE).entity(new ErrorData(message, details)).build();
     }
 }

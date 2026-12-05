@@ -1,6 +1,7 @@
 package lab.organizations.api;
 
 import jakarta.inject.Inject;
+import jakarta.validation.Validator;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
 
@@ -17,11 +18,14 @@ public class OrganizationsResource {
     @Inject
     OrganizationStore store;
 
+    @Inject
+    Validator validator;
+
     @POST
     @Consumes(MediaType.APPLICATION_XML)
     public Response create(OrganizationData body, @Context UriInfo uri) {
         var validation = new Validation();
-        var input = validation.input(body);
+        var input = validation.input(body, validator);
         validation.finish();
         var organization = store.create(input);
         return Response.created(uri.getAbsolutePathBuilder().path(organization.id.toString()).build()).entity(organization).build();
@@ -31,7 +35,7 @@ public class OrganizationsResource {
     @Path("/search")
     @Consumes(MediaType.APPLICATION_XML)
     public OrganizationList search(OrganizationListRequest body) {
-        return store.search(Search.parse(body));
+        return store.search(Search.parse(body, validator));
     }
 
     @GET
@@ -46,7 +50,7 @@ public class OrganizationsResource {
     public OrganizationData update(@PathParam("id") String rawId, OrganizationData body) {
         var validation = new Validation();
         Long id = validation.positiveId(rawId, "id");
-        var input = validation.input(body);
+        var input = validation.input(body, validator);
         validation.finish();
         return store.update(id, input);
     }

@@ -8,12 +8,19 @@ import lab.people.client.OrganizationClient;
 import lab.people.repository.PeopleStore;
 import lab.people.service.PeopleService;
 import org.springframework.context.annotation.*;
+import org.springframework.core.env.Environment;
 import org.springframework.http.converter.*;
 import org.springframework.web.servlet.config.annotation.*;
 
 @Configuration
 @EnableWebMvc
 public class WebConfig implements WebMvcConfigurer {
+    private final Environment environment;
+
+    public WebConfig(Environment environment) {
+        this.environment = environment;
+    }
+
     @Bean
     PeopleStore peopleStore() {
         return new PeopleStore();
@@ -21,7 +28,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Bean
     OrganizationClient organizationClient() {
-        return new OrganizationClient(System.getProperty("organizations.url", "https://localhost:18081"));
+        return new OrganizationClient(environment.getRequiredProperty("ORG_API_URL"));
     }
 
     @Bean
@@ -41,7 +48,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**").allowedOrigins(System.getProperty("client.origin", "https://localhost:22081")).allowedMethods("GET", "POST", "PATCH", "DELETE")
+        registry.addMapping("/**").allowedOrigins(environment.getRequiredProperty("CLIENT_ORIGIN")).allowedMethods("GET", "POST", "PATCH", "DELETE")
                 .allowedHeaders("Content-Type", "Accept");
     }
 

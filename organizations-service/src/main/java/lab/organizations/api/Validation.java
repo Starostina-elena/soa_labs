@@ -3,7 +3,10 @@ package lab.organizations.api;
 import java.time.OffsetDateTime;
 import java.util.*;
 
-import lab.organizations.model.Model.*;
+import lab.organizations.model.Detail;
+import lab.organizations.model.Input;
+import lab.organizations.model.OrganizationData;
+import lab.organizations.model.Type;
 
 public final class Validation {
     final List<Detail> errors = new ArrayList<>();

@@ -3,8 +3,8 @@ package lab.people.api;
 import java.util.List;
 import java.util.logging.*;
 
-import lab.people.model.Model;
-import lab.people.model.Model.Detail;
+import lab.people.model.Detail;
+import lab.people.model.ErrorData;
 import org.springframework.http.*;
 import org.springframework.web.*;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +16,7 @@ public class Errors {
     private static final Logger LOG = Logger.getLogger(Errors.class.getName());
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Model.ErrorData> handle(Exception exception) {
+    public ResponseEntity<ErrorData> handle(Exception exception) {
         int status;
         String message;
         List<Detail> details = List.of();
@@ -47,6 +47,6 @@ public class Errors {
         }
         var response = ResponseEntity.status(status).contentType(MediaType.APPLICATION_XML);
         if (exception instanceof HttpRequestMethodNotSupportedException e && e.getSupportedHttpMethods() != null) response.allow(e.getSupportedHttpMethods().toArray(HttpMethod[]::new));
-        return response.body(new Model.ErrorData(message, details));
+        return response.body(new ErrorData(message, details));
     }
 }

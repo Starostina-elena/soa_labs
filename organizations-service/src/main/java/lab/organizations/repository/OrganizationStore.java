@@ -6,7 +6,12 @@ import jakarta.persistence.criteria.*;
 
 import lab.organizations.api.ApiException;
 import lab.organizations.config.HibernateConfig;
-import lab.organizations.model.Model.*;
+import lab.organizations.model.Condition;
+import lab.organizations.model.Input;
+import lab.organizations.model.Organization;
+import lab.organizations.model.OrganizationList;
+import lab.organizations.model.SearchQuery;
+import lab.organizations.model.Type;
 import lab.organizations.model.OrganizationEntity;
 
 import org.hibernate.*;
@@ -74,11 +79,11 @@ public class OrganizationStore {
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
-    private Predicate[] filters(CriteriaBuilder builder, JpaRoot<OrganizationEntity> root, SearchQuery query) {
+    private Predicate[] filters(CriteriaBuilder builder, JpaRoot<OrganizationEntity> root, List<Condition> conditions) {
         var predicates = new ArrayList<Predicate>();
         predicates.add(builder.isFalse(root.get("deleted")));
 
-        for (Condition condition : query.filters) {
+        for (Condition condition : conditions) {
             Expression field = expression(root, condition.field);
             Object value = condition.value;
             predicates.add(switch (condition.operation) {
@@ -98,15 +103,11 @@ public class OrganizationStore {
 
     public OrganizationList search(SearchQuery request) {
         return sessions.fromTransaction(session -> {
+            long total = count(session, request.filters);
             var builder = session.getCriteriaBuilder();
-            var count = builder.createQuery(Long.class);
-            var countRoot = count.from(OrganizationEntity.class);
-            count.select(builder.count(countRoot)).where(filters(builder, countRoot, request));
-            long total = session.createSelectionQuery(count).getSingleResult();
-
             var query = builder.createQuery(OrganizationEntity.class);
             var root = query.from(OrganizationEntity.class);
-            query.select(root).where(filters(builder, root, request));
+            query.select(root).where(filters(builder, root, request.filters));
 
             var order = new ArrayList<Order>();
             for (String key : request.sort) {
@@ -122,15 +123,16 @@ public class OrganizationStore {
         });
     }
 
+    private long count(Session session, List<Condition> conditions) {
+        var builder = session.getCriteriaBuilder();
+        var query = builder.createQuery(Long.class);
+        var organization = query.from(OrganizationEntity.class);
+        query.select(builder.count(organization)).where(filters(builder, organization, conditions));
+        return session.createSelectionQuery(query).getSingleResult();
+    }
+
     public long countAnnualTurnover(float value) {
-        return sessions.fromTransaction(session -> {
-            var builder = session.getCriteriaBuilder();
-            var query = builder.createQuery(Long.class);
-            var root = query.from(OrganizationEntity.class);
-
-            query.select(builder.count(root)).where(builder.isFalse(root.get("deleted")), builder.gt(root.<Float>get("annualTurnover"), value));
-
-            return session.createSelectionQuery(query).getSingleResult();
-        });
+        var conditions = List.of(new Condition("annualTurnover", "gt", value));
+        return sessions.fromTransaction(session -> count(session, conditions));
     }
 }

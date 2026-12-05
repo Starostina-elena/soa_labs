@@ -1,6 +1,13 @@
 package lab.organizations.api;
 
-import lab.organizations.model.Model.*;
+import lab.organizations.model.Condition;
+import lab.organizations.model.Filters;
+import lab.organizations.model.OrganizationListRequest;
+import lab.organizations.model.Range;
+import lab.organizations.model.SearchQuery;
+import lab.organizations.model.StringFilter;
+import lab.organizations.model.Type;
+import lab.organizations.model.TypeFilter;
 
 import java.util.*;
 

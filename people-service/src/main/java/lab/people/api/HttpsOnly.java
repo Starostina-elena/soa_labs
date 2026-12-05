@@ -6,7 +6,7 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.util.List;
 
-import lab.people.model.Model;
+import lab.people.model.ErrorData;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.xml.Jaxb2RootElementHttpMessageConverter;
 import org.springframework.http.server.ServletServerHttpResponse;
@@ -19,7 +19,7 @@ public class HttpsOnly extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         if (!request.isSecure()) {
             response.setStatus(403);
-            converter.write(new Model.ErrorData("Доступ разрешён только по HTTPS", List.of()), MediaType.APPLICATION_XML, new ServletServerHttpResponse(response));
+            converter.write(new ErrorData("Доступ разрешён только по HTTPS", List.of()), MediaType.APPLICATION_XML, new ServletServerHttpResponse(response));
             return;
         }
         chain.doFilter(request, response);

@@ -7,11 +7,11 @@ import java.util.Map;
 
 import lab.people.api.ApiException;
 import lab.people.client.OrganizationClient;
-import lab.people.model.Model.Detail;
-import lab.people.model.Model.Input;
-import lab.people.model.Model.OrganizationRef;
-import lab.people.model.Model.Person;
-import lab.people.model.Model.PersonInput;
+import lab.people.model.Detail;
+import lab.people.model.Input;
+import lab.people.model.OrganizationRef;
+import lab.people.model.Person;
+import lab.people.model.PersonInput;
 import lab.people.repository.PeopleStore;
 
 public final class PeopleService {

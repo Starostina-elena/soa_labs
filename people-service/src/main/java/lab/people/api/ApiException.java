@@ -2,7 +2,7 @@ package lab.people.api;
 
 import java.util.List;
 
-import lab.people.model.Model.Detail;
+import lab.people.model.Detail;
 
 public final class ApiException extends RuntimeException {
     final int status;

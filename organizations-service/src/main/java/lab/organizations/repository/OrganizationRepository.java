@@ -1,6 +1,6 @@
 package lab.organizations.repository;
 
-import lab.organizations.model.Model.Type;
+import lab.organizations.model.Type;
 import lab.organizations.model.OrganizationEntity;
 import lab.organizations.model.OrganizationEntity_;
 

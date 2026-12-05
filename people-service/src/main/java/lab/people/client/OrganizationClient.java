@@ -12,7 +12,12 @@ import javax.net.ssl.*;
 
 import lab.people.api.ApiException;
 import lab.people.api.Validation;
-import lab.people.model.Model.*;
+import lab.people.model.Detail;
+import lab.people.model.ErrorData;
+import lab.people.model.ErrorDetail;
+import lab.people.model.Input;
+import lab.people.model.OrganizationData;
+import lab.people.model.OrganizationRef;
 import org.springframework.http.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.HttpMessageConversionException;

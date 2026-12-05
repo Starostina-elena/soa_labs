@@ -2,8 +2,6 @@ package lab.organizations.model;
 
 import jakarta.persistence.*;
 
-import lab.organizations.model.Model.*;
-
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 

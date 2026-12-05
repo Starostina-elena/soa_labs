@@ -7,8 +7,8 @@ import jakarta.ws.rs.ext.*;
 import java.util.List;
 import java.util.logging.*;
 
-import lab.organizations.model.Model;
-import lab.organizations.model.Model.Detail;
+import lab.organizations.model.Detail;
+import lab.organizations.model.ErrorData;
 
 @Provider
 public class Errors implements ExceptionMapper<Exception> {
@@ -34,6 +34,6 @@ public class Errors implements ExceptionMapper<Exception> {
     }
 
     static Response response(int status, String message, List<Detail> errors) {
-        return Response.status(status).type(MediaType.APPLICATION_XML_TYPE).entity(new Model.ErrorData(message, errors)).build();
+        return Response.status(status).type(MediaType.APPLICATION_XML_TYPE).entity(new ErrorData(message, errors)).build();
     }
 }

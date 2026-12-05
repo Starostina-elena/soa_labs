@@ -1,13 +1,13 @@
 package lab.people.repository;
 
 import jakarta.persistence.criteria.JoinType;
-import jakarta.persistence.criteria.Predicate;
 
 import lab.people.api.ApiException;
 import lab.people.config.HibernateConfig;
-import lab.people.model.Model.Person;
-import lab.people.model.Model.PersonInput;
+import lab.people.model.Person;
+import lab.people.model.PersonInput;
 import lab.people.model.PersonEntity;
+import lab.people.model.PersonEntity_;
 
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
@@ -26,25 +26,22 @@ public final class PeopleStore {
         return person;
     }
 
-    private Person view(PersonEntity person) {
+    private Person toPerson(PersonEntity person) {
         return new Person(person.id, person.name, person.getOrganizationIds().stream().sorted().toList());
     }
 
     public Person get(long id) {
-        return sessions.fromTransaction(session -> view(find(session, id)));
+        try (Session session = sessions.openSession()) {
+            PersonEntity person = find(session, id);
+            List<Long> organizationIds = person.getOrganizationIds().stream().sorted().toList();
+            return new Person(person.id, person.name, organizationIds);
+        }
     }
 
     public List<Person> all() {
-        return sessions.fromTransaction(session -> {
-            var builder = session.getCriteriaBuilder();
-            var query = builder.createQuery(PersonEntity.class);
-            var person = query.from(PersonEntity.class);
-            person.fetch("organizationIds", JoinType.LEFT);
-
-            query.select(person).distinct(true).where(builder.isFalse(person.get("deleted"))).orderBy(builder.asc(person.get("id")));
-
-            return session.createSelectionQuery(query).getResultList().stream().map(this::view).toList();
-        });
+        try (Session session = sessions.openSession()) {
+            return PersonRepository.findActive(session).stream().map(this::toPerson).toList();
+        }
     }
 
     public Person create(PersonInput input) {
@@ -53,7 +50,7 @@ public final class PeopleStore {
             person.name = input.name;
             person.getOrganizationIds().addAll(input.organizationIds);
             session.persist(person);
-            return view(person);
+            return toPerson(person);
         });
     }
 
@@ -64,7 +61,7 @@ public final class PeopleStore {
             Set<Long> organizationIds = person.getOrganizationIds();
             organizationIds.clear();
             organizationIds.addAll(input.organizationIds);
-            return view(person);
+            return toPerson(person);
         });
     }
 
@@ -73,14 +70,10 @@ public final class PeopleStore {
     }
 
     private List<PersonEntity> peopleInOrganizations(Session session, List<Long> organizationIds) {
-        var builder = session.getCriteriaBuilder();
-        var query = builder.createQuery(PersonEntity.class);
+        var query = session.getCriteriaBuilder().createQuery(PersonEntity.class);
         var person = query.from(PersonEntity.class);
-        person.fetch("organizationIds", JoinType.LEFT);
-
-        var membership = person.<Set<Long>>get("organizationIds");
-        var conditions = organizationIds.stream().map(id -> builder.isMember(id, membership)).toArray(Predicate[]::new);
-        query.select(person).distinct(true).where(builder.or(conditions));
+        person.fetch(PersonEntity_.organizationIds, JoinType.LEFT);
+        query.select(person).distinct(true).where(person.join(PersonEntity_.organizationIds).in(organizationIds));
         return session.createSelectionQuery(query).getResultList();
     }
 

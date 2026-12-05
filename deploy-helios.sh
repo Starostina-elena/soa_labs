@@ -7,8 +7,8 @@ public_url="https://se.ifmo.ru$public_path"
 package=/private/tmp/soa-lab2-native
 mkdir -p "$package"
 
-mvn -q -f organizations-service/pom.xml package
-mvn -q -f people-service/pom.xml package
+mvn -q -f organizations-service/pom.xml clean package
+mvn -q -f people-service/pom.xml clean package
 (
     cd client
     npm ci
@@ -91,6 +91,24 @@ if ! scp -P 2222 "${ssh_opts[@]}" "${files[@]}" "$helios:soa-lab2/"; then
     check_space
     exit 1
 fi
+env_file=.env
+keep_remote_env=no
+if [[ ! -f "$env_file" ]]; then
+    env_file=.env.example
+    keep_remote_env=yes
+fi
+remote "
+    set -eu
+    cd \"\$HOME/soa-lab2\"
+    if [ '$keep_remote_env' = yes ] && [ -f .env ]; then
+        exit 0
+    fi
+    umask 077
+    config=\$(mktemp .env.XXXXXX)
+    trap 'rm -f \"\$config\"' EXIT
+    cat > \"\$config\"
+    mv -f \"\$config\" .env
+" < "$env_file"
 remote 'sh "$HOME/soa-lab2/setup.sh"'
 
 remote 'sh "$HOME/soa-lab2/setup.sh" publish'

@@ -2,7 +2,12 @@ package lab.people.api;
 
 import java.util.*;
 
-import lab.people.model.Model.*;
+import lab.people.model.Detail;
+import lab.people.model.Input;
+import lab.people.model.OrganizationData;
+import lab.people.model.PersonData;
+import lab.people.model.PersonInput;
+import lab.people.model.Type;
 
 public final class Validation {
     final List<Detail> errors = new ArrayList<>();

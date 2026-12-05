@@ -5,12 +5,14 @@ umask 077
 LAB_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 JAVA_HOME=${JAVA_HOME:-/usr/local/openjdk17}
 PATH="$JAVA_HOME/bin:$HOME/.local/bin:$PATH"
-PGHOST=${PGHOST:-pg}
-PGPORT=${PGPORT:-5432}
-PGDATABASE=${PGDATABASE:-studs}
-DB_USER=${DB_USER:-s414257}
+if [ ! -r "$LAB_DIR/.env" ]; then
+    printf '%s\n' "Missing configuration: $LAB_DIR/.env" >&2
+    exit 1
+fi
+set -a
+. "$LAB_DIR/.env"
+set +a
 PGPASSFILE=${PGPASSFILE:-"$HOME/.pgpass"}
-DB_URL=${DB_URL:-"jdbc:postgresql://$PGHOST:$PGPORT/$PGDATABASE?currentSchema=s414257"}
 WILDFLY_HOME="$LAB_DIR/wildfly-27.0.1.Final"
 ORG_API_URL=https://localhost:32481
 PEOPLE_API_URL=https://localhost:32484/orgmanager
@@ -18,7 +20,7 @@ PUBLIC_ORIGIN=https://se.ifmo.ru
 WEB_DIR="$HOME/public_html/soa"
 _JAVA_OPTIONS='-Xms32m -Xmx256m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC'
 JAVA_OPTS='-Djava.net.preferIPv4Stack=true -Dorg.jboss.as.server.max-threads=8 -Djboss.msc.max.threads=2'
-export LAB_DIR JAVA_HOME PATH DB_USER PGPASSFILE DB_URL _JAVA_OPTIONS JAVA_OPTS
+export LAB_DIR JAVA_HOME PATH PGPASSFILE _JAVA_OPTIONS JAVA_OPTS
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 pause() { sleep 3; }

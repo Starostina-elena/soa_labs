@@ -6,7 +6,14 @@ import jakarta.ws.rs.core.*;
 
 import java.util.*;
 
-import lab.organizations.model.Model.*;
+import lab.organizations.model.CountResult;
+import lab.organizations.model.Detail;
+import lab.organizations.model.Input;
+import lab.organizations.model.Organization;
+import lab.organizations.model.OrganizationData;
+import lab.organizations.model.OrganizationList;
+import lab.organizations.model.OrganizationListRequest;
+import lab.organizations.model.Type;
 import lab.organizations.repository.OrganizationStore;
 
 @Path("/organizations")

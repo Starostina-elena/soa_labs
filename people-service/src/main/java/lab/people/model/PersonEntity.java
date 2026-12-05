@@ -2,6 +2,9 @@ package lab.people.model;
 
 import jakarta.persistence.*;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity(name = "Person")
 @Table(name = "persons")
 public class PersonEntity {
@@ -12,4 +15,13 @@ public class PersonEntity {
     public String name;
 
     public boolean deleted;
+
+    @ElementCollection
+    @CollectionTable(name = "person_organizations", joinColumns = @JoinColumn(name = "person_id"))
+    @Column(name = "organization_id", nullable = false)
+    private Set<Long> organizationIds = new HashSet<>();
+
+    public Set<Long> getOrganizationIds() {
+        return organizationIds;
+    }
 }

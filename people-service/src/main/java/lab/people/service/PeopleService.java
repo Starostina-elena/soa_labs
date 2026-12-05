@@ -67,8 +67,7 @@ public final class PeopleService {
         for (int i = 0; i < input.organizationIds.size(); i++) {
             OrganizationRef ref = organizations.find(input.organizationIds.get(i));
             if (ref == null) {
-                errors.add(new Detail("organizationIds[" + i + "]",
-                        "Организация не существует или удалена"));
+                errors.add(new Detail("organizationIds[" + i + "]", "Организация не существует или удалена"));
             } else {
                 refs.add(ref);
             }

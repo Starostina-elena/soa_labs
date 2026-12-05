@@ -5,8 +5,7 @@ import lab.people.api.HttpsOnly;
 import org.springframework.web.filter.CharacterEncodingFilter;
 import org.springframework.web.servlet.support.AbstractAnnotationConfigDispatcherServletInitializer;
 
-public class WebInitializer
-        extends AbstractAnnotationConfigDispatcherServletInitializer {
+public class WebInitializer extends AbstractAnnotationConfigDispatcherServletInitializer {
     @Override
     protected Class<?>[] getRootConfigClasses() {
         return null;
@@ -24,7 +23,6 @@ public class WebInitializer
 
     @Override
     protected Filter[] getServletFilters() {
-        return new Filter[]{new CharacterEncodingFilter("UTF-8", true),
-                new HttpsOnly()};
+        return new Filter[]{new CharacterEncodingFilter("UTF-8", true), new HttpsOnly()};
     }
 }

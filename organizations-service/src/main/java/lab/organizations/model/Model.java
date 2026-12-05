@@ -11,9 +11,7 @@ public final class Model {
     }
 
     public enum Type {
-        PUBLIC,
-        TRUST,
-        OPEN_JOINT_STOCK_COMPANY
+        PUBLIC, TRUST, OPEN_JOINT_STOCK_COMPANY
     }
 
     public static final class Input {
@@ -26,15 +24,7 @@ public final class Model {
         public final String street;
         public final String zipCode;
 
-        public Input(
-                String name,
-                long x,
-                long y,
-                float annualTurnover,
-                String fullName,
-                Type type,
-                String street,
-                String zipCode) {
+        public Input(String name, long x, long y, float annualTurnover, String fullName, Type type, String street, String zipCode) {
             this.name = name;
             this.x = x;
             this.y = y;

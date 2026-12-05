@@ -24,8 +24,7 @@ public class Errors {
             status = e.status;
             message = e.getMessage();
             details = e.details;
-        } else if (exception instanceof org.springframework.http.converter
-                .HttpMessageNotReadableException) {
+        } else if (exception instanceof org.springframework.http.converter.HttpMessageNotReadableException) {
             status = 400;
             message = "Некорректный XML";
             details = List.of(new Detail("body", message));
@@ -38,8 +37,7 @@ public class Errors {
         } else if (exception instanceof HttpRequestMethodNotSupportedException) {
             status = 405;
             message = "Метод не поддерживается";
-        } else if (exception instanceof NoResourceFoundException ||
-                exception instanceof NoHandlerFoundException) {
+        } else if (exception instanceof NoResourceFoundException || exception instanceof NoHandlerFoundException) {
             status = 404;
             message = "Ресурс не найден";
         } else {
@@ -47,11 +45,8 @@ public class Errors {
             message = "Внутренняя ошибка сервиса";
             LOG.log(Level.SEVERE, message, exception);
         }
-        var response =
-                ResponseEntity.status(status).contentType(MediaType.APPLICATION_XML);
-        if (exception instanceof HttpRequestMethodNotSupportedException e &&
-                e.getSupportedHttpMethods() != null)
-            response.allow(e.getSupportedHttpMethods().toArray(HttpMethod[]::new));
+        var response = ResponseEntity.status(status).contentType(MediaType.APPLICATION_XML);
+        if (exception instanceof HttpRequestMethodNotSupportedException e && e.getSupportedHttpMethods() != null) response.allow(e.getSupportedHttpMethods().toArray(HttpMethod[]::new));
         return response.body(new Model.ErrorData(message, details));
     }
 }

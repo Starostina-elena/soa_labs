@@ -13,8 +13,6 @@ import java.util.List;
 public class HttpsOnly implements ContainerRequestFilter {
     @Override
     public void filter(ContainerRequestContext request) {
-        if (!request.getSecurityContext().isSecure())
-            request.abortWith(
-                    Errors.response(403, "Доступ разрешён только по HTTPS", List.of()));
+        if (!request.getSecurityContext().isSecure()) request.abortWith(Errors.response(403, "Доступ разрешён только по HTTPS", List.of()));
     }
 }

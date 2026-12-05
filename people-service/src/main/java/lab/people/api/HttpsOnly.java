@@ -13,19 +13,13 @@ import org.springframework.http.server.ServletServerHttpResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 public class HttpsOnly extends OncePerRequestFilter {
-    private final Jaxb2RootElementHttpMessageConverter converter =
-            new Jaxb2RootElementHttpMessageConverter();
+    private final Jaxb2RootElementHttpMessageConverter converter = new Jaxb2RootElementHttpMessageConverter();
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request,
-                                    HttpServletResponse response,
-                                    FilterChain chain)
-            throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         if (!request.isSecure()) {
             response.setStatus(403);
-            converter.write(
-                    new Model.ErrorData("Доступ разрешён только по HTTPS", List.of()),
-                    MediaType.APPLICATION_XML, new ServletServerHttpResponse(response));
+            converter.write(new Model.ErrorData("Доступ разрешён только по HTTPS", List.of()), MediaType.APPLICATION_XML, new ServletServerHttpResponse(response));
             return;
         }
         chain.doFilter(request, response);

@@ -16,8 +16,7 @@ public class Errors implements ExceptionMapper<Exception> {
 
     @Override
     public Response toResponse(Exception exception) {
-        if (exception instanceof ApiException api)
-            return response(api.status, api.getMessage(), api.details);
+        if (exception instanceof ApiException api) return response(api.status, api.getMessage(), api.details);
         if (exception instanceof WebApplicationException web) {
             int status = web.getResponse().getStatus();
             String message = switch (status) {
@@ -28,18 +27,13 @@ public class Errors implements ExceptionMapper<Exception> {
                 default -> "Некорректный HTTP-запрос";
             };
             Response mapped = response(status, message, List.of());
-            return Response.fromResponse(mapped)
-                    .allow(web.getResponse().getAllowedMethods())
-                    .build();
+            return Response.fromResponse(mapped).allow(web.getResponse().getAllowedMethods()).build();
         }
         LOG.log(Level.SEVERE, "Ошибка обработки запроса", exception);
         return response(500, "Внутренняя ошибка сервиса", List.of());
     }
 
     static Response response(int status, String message, List<Detail> errors) {
-        return Response.status(status)
-                .type(MediaType.APPLICATION_XML_TYPE)
-                .entity(new Model.ErrorData(message, errors))
-                .build();
+        return Response.status(status).type(MediaType.APPLICATION_XML_TYPE).entity(new Model.ErrorData(message, errors)).build();
     }
 }

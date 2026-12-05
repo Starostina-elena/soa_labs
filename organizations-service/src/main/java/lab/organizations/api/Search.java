@@ -11,18 +11,7 @@ final class Search {
 
     final List<Condition> filters = new ArrayList<>();
 
-    static final Set<String> FIELDS =
-            Set.of(
-                    "id",
-                    "name",
-                    "coordinates.x",
-                    "coordinates.y",
-                    "creationDate",
-                    "annualTurnover",
-                    "fullName",
-                    "type",
-                    "postalAddress.street",
-                    "postalAddress.zipCode");
+    static final Set<String> FIELDS = Set.of("id", "name", "coordinates.x", "coordinates.y", "creationDate", "annualTurnover", "fullName", "type", "postalAddress.street", "postalAddress.zipCode");
 
     static SearchQuery parse(OrganizationListRequest request) {
         var result = new Search();
@@ -31,18 +20,15 @@ final class Search {
         Long page = validation.integer(request.page, "page", false);
         Long size = validation.integer(request.size, "size", false);
         if (page != null) {
-            if (page < 1 || page > Integer.MAX_VALUE)
-                validation.error("page", "Должно быть от 1 до 2147483647");
+            if (page < 1 || page > Integer.MAX_VALUE) validation.error("page", "Должно быть от 1 до 2147483647");
             else result.page = page.intValue();
         }
         if (size != null) {
-            if (size < 1 || size > Integer.MAX_VALUE)
-                validation.error("size", "Должно быть от 1 до 2147483647");
+            if (size < 1 || size > Integer.MAX_VALUE) validation.error("size", "Должно быть от 1 до 2147483647");
             else result.size = size.intValue();
         }
         for (String key : request.sort) {
-            if (key != null && FIELDS.contains(key.startsWith("-") ? key.substring(1) : key))
-                result.sort.add(key);
+            if (key != null && FIELDS.contains(key.startsWith("-") ? key.substring(1) : key)) result.sort.add(key);
             else validation.error("sort", "Неизвестное поле сортировки: " + key);
         }
         Filters f = request.filters;

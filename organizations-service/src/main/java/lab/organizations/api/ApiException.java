@@ -16,8 +16,7 @@ public final class ApiException extends RuntimeException {
     }
 
     public static ApiException bad(String field, String message) {
-        return new ApiException(400, "Некорректный запрос",
-                List.of(new Detail(field, message)));
+        return new ApiException(400, "Некорректный запрос", List.of(new Detail(field, message)));
     }
 
     public static ApiException missing() {

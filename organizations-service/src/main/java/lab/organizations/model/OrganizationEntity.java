@@ -4,8 +4,6 @@ import jakarta.persistence.*;
 
 import lab.organizations.model.Model.*;
 
-import org.hibernate.annotations.Formula;
-
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -18,9 +16,6 @@ public class OrganizationEntity {
 
     @Column(length = 64)
     public String created;
-
-    @Formula("created::timestamptz")
-    public OffsetDateTime creationDate;
 
     public boolean deleted;
 

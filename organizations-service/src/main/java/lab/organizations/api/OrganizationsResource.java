@@ -19,10 +19,7 @@ public class OrganizationsResource {
     @Consumes(MediaType.APPLICATION_XML)
     public Response create(OrganizationData body, @Context UriInfo uri) {
         Organization organization = store.create(Validation.input(body));
-        return Response.created(
-                        uri.getAbsolutePathBuilder().path(Long.toString(organization.id)).build())
-                .entity(new OrganizationData(organization))
-                .build();
+        return Response.created(uri.getAbsolutePathBuilder().path(Long.toString(organization.id)).build()).entity(new OrganizationData(organization)).build();
     }
 
     @POST

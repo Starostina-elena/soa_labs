@@ -22,8 +22,7 @@ public class PeopleController {
 
     @GetMapping("/persons")
     public PersonList all() {
-        return new PersonList(
-                service.all().stream().map(PeopleController::person).toList());
+        return new PersonList(service.all().stream().map(PeopleController::person).toList());
     }
 
     @GetMapping("/persons/{id}")
@@ -32,19 +31,13 @@ public class PeopleController {
     }
 
     @PostMapping(value = "/persons", consumes = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<PersonData>
-    create(@RequestBody(required = false) PersonData body) {
+    public ResponseEntity<PersonData> create(@RequestBody(required = false) PersonData body) {
         var view = service.create(Validation.personInput(body));
-        return ResponseEntity.status(201)
-                .contentType(MediaType.APPLICATION_XML)
-                .body(person(view));
+        return ResponseEntity.status(201).contentType(MediaType.APPLICATION_XML).body(person(view));
     }
 
-    @PatchMapping(value = "/persons/{id}",
-            consumes = MediaType.APPLICATION_XML_VALUE)
-    public PersonData
-    update(@PathVariable String id,
-           @RequestBody(required = false) PersonData body) {
+    @PatchMapping(value = "/persons/{id}", consumes = MediaType.APPLICATION_XML_VALUE)
+    public PersonData update(@PathVariable String id, @RequestBody(required = false) PersonData body) {
         var errors = new ArrayList<Detail>();
         long parsed = 0;
         PersonInput input = null;
@@ -58,8 +51,7 @@ public class PeopleController {
         } catch (ApiException e) {
             errors.addAll(e.details);
         }
-        if (!errors.isEmpty())
-            throw new ApiException(400, "Некорректный запрос", errors);
+        if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
         return person(service.update(parsed, input));
     }
 
@@ -75,11 +67,8 @@ public class PeopleController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping(value = "/merge/{id1}/{id2}/new-name/new-address",
-            consumes = MediaType.APPLICATION_XML_VALUE)
-    public ResponseEntity<OrganizationData>
-    merge(@PathVariable String id1, @PathVariable String id2,
-          @RequestBody(required = false) OrganizationData body) {
+    @PostMapping(value = "/merge/{id1}/{id2}/new-name/new-address", consumes = MediaType.APPLICATION_XML_VALUE)
+    public ResponseEntity<OrganizationData> merge(@PathVariable String id1, @PathVariable String id2, @RequestBody(required = false) OrganizationData body) {
         var errors = new ArrayList<Detail>();
         long firstId = 0;
         long secondId = 0;
@@ -99,14 +88,9 @@ public class PeopleController {
         } catch (ApiException e) {
             errors.addAll(e.details);
         }
-        if (firstId > 0 && firstId == secondId)
-            errors.add(
-                    new Detail("id2", "Для объединения нужны две разные организации"));
-        if (!errors.isEmpty())
-            throw new ApiException(400, "Некорректный запрос", errors);
+        if (firstId > 0 && firstId == secondId) errors.add(new Detail("id2", "Для объединения нужны две разные организации"));
+        if (!errors.isEmpty()) throw new ApiException(400, "Некорректный запрос", errors);
         var result = service.merge(firstId, secondId, input);
-        return ResponseEntity.status(201)
-                .contentType(MediaType.APPLICATION_XML)
-                .body(new OrganizationData(result));
+        return ResponseEntity.status(201).contentType(MediaType.APPLICATION_XML).body(new OrganizationData(result));
     }
 }

@@ -1,133 +1,107 @@
 package lab.people.repository;
 
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+
 import lab.people.api.ApiException;
 import lab.people.config.HibernateConfig;
-import lab.people.model.*;
-import lab.people.model.Model.*;
+import lab.people.model.Model.Person;
+import lab.people.model.Model.PersonInput;
+import lab.people.model.PersonEntity;
 
-import org.hibernate.*;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Set;
 
-public final class PeopleStore implements AutoCloseable {
-    private final SessionFactory sessions =
-            HibernateConfig.create(PersonEntity.class, Employment.class);
-
-    @Override
-    public void close() {
-        sessions.close();
-    }
+public final class PeopleStore {
+    private final SessionFactory sessions = HibernateConfig.create(PersonEntity.class);
 
     private PersonEntity find(Session session, long id) {
         var person = session.find(PersonEntity.class, id);
-        if (person == null || person.deleted) throw ApiException.missing("id");
+        if (person == null || person.deleted) {
+            throw ApiException.missing("id");
+        }
         return person;
     }
 
-    private Person view(Session session, PersonEntity person) {
-        var ids =
-                session.createSelectionQuery(
-                                "select organizationId from Employment where personId=:id order by"
-                                        + " organizationId",
-                                Long.class)
-                        .setParameter("id", person.id)
-                        .getResultList();
-        return new Person(person.id, person.name, ids);
+    private Person view(PersonEntity person) {
+        return new Person(person.id, person.name, person.getOrganizationIds().stream().sorted().toList());
     }
 
     public Person get(long id) {
-        return sessions.fromTransaction(session -> view(session, find(session, id)));
+        return sessions.fromTransaction(session -> view(find(session, id)));
     }
 
     public List<Person> all() {
-        return sessions.fromTransaction(
-                session -> {
-                    var persons =
-                            session.createSelectionQuery(
-                                            "from Person where deleted=false order by id",
-                                            PersonEntity.class)
-                                    .getResultList();
-                    var links =
-                            session
-                                    .createSelectionQuery(
-                                            "from Employment e join Person p on p.id=e.personId"
-                                                    + " where p.deleted=false order by"
-                                                    + " e.organizationId",
-                                            Employment.class)
-                                    .getResultList()
-                                    .stream()
-                                    .collect(
-                                            Collectors.groupingBy(
-                                                    e -> e.personId,
-                                                    Collectors.mapping(
-                                                            e -> e.organizationId,
-                                                            Collectors.toList())));
-                    return persons.stream()
-                            .map(p -> new Person(p.id, p.name, links.getOrDefault(p.id, List.of())))
-                            .toList();
-                });
-    }
+        return sessions.fromTransaction(session -> {
+            var builder = session.getCriteriaBuilder();
+            var query = builder.createQuery(PersonEntity.class);
+            var person = query.from(PersonEntity.class);
+            person.fetch("organizationIds", JoinType.LEFT);
 
-    private void links(Session session, long id, List<Long> ids) {
-        session.createMutationQuery("delete from Employment where personId=:id")
-                .setParameter("id", id)
-                .executeUpdate();
-        for (long organization : new LinkedHashSet<>(ids))
-            session.persist(new Employment(id, organization));
+            query.select(person).distinct(true).where(builder.isFalse(person.get("deleted"))).orderBy(builder.asc(person.get("id")));
+
+            return session.createSelectionQuery(query).getResultList().stream().map(this::view).toList();
+        });
     }
 
     public Person create(PersonInput input) {
-        return sessions.fromTransaction(
-                session -> {
-                    var person = new PersonEntity();
-                    person.name = input.name;
-                    session.persist(person);
-                    links(session, person.id, input.organizationIds);
-                    return view(session, person);
-                });
+        return sessions.fromTransaction(session -> {
+            var person = new PersonEntity();
+            person.name = input.name;
+            person.getOrganizationIds().addAll(input.organizationIds);
+            session.persist(person);
+            return view(person);
+        });
     }
 
     public Person update(long id, PersonInput input) {
-        return sessions.fromTransaction(
-                session -> {
-                    var person = find(session, id);
-                    person.name = input.name;
-                    links(session, id, input.organizationIds);
-                    return view(session, person);
-                });
+        return sessions.fromTransaction(session -> {
+            var person = find(session, id);
+            person.name = input.name;
+            Set<Long> organizationIds = person.getOrganizationIds();
+            organizationIds.clear();
+            organizationIds.addAll(input.organizationIds);
+            return view(person);
+        });
     }
 
     public void delete(long id) {
         sessions.inTransaction(session -> find(session, id).deleted = true);
     }
 
-    public void fire(long organization) {
-        sessions.inTransaction(
-                session ->
-                        session.createMutationQuery(
-                                        "delete from Employment where organizationId=:id")
-                                .setParameter("id", organization)
-                                .executeUpdate());
+    private List<PersonEntity> peopleInOrganizations(Session session, List<Long> organizationIds) {
+        var builder = session.getCriteriaBuilder();
+        var query = builder.createQuery(PersonEntity.class);
+        var person = query.from(PersonEntity.class);
+        person.fetch("organizationIds", JoinType.LEFT);
+
+        var membership = person.<Set<Long>>get("organizationIds");
+        var conditions = organizationIds.stream().map(id -> builder.isMember(id, membership)).toArray(Predicate[]::new);
+        query.select(person).distinct(true).where(builder.or(conditions));
+        return session.createSelectionQuery(query).getResultList();
     }
 
-    public void moveEmployees(long a, long b, long newOrganizationId) {
-        sessions.inTransaction(
-                session -> {
-                    session.createMutationQuery(
-                                    "insert into Employment (personId,organizationId) select"
-                                            + " distinct e.personId,:target from Employment e join"
-                                            + " Person p on p.id=e.personId where p.deleted=false and"
-                                            + " e.organizationId in (:a,:b)")
-                            .setParameter("target", newOrganizationId)
-                            .setParameter("a", a)
-                            .setParameter("b", b)
-                            .executeUpdate();
-                    session.createMutationQuery(
-                                    "delete from Employment where organizationId in (:a,:b)")
-                            .setParameter("a", a)
-                            .setParameter("b", b)
-                            .executeUpdate();
-                });
+    public void fire(long organizationId) {
+        sessions.inTransaction(session -> {
+            for (PersonEntity person : peopleInOrganizations(session, List.of(organizationId))) {
+                person.getOrganizationIds().remove(organizationId);
+            }
+        });
+    }
+
+    public void moveEmployees(long firstId, long secondId, long newOrganizationId) {
+        var sourceIds = List.of(firstId, secondId);
+        sessions.inTransaction(session -> {
+            for (PersonEntity person : peopleInOrganizations(session, sourceIds)) {
+                Set<Long> organizationIds = person.getOrganizationIds();
+                organizationIds.removeAll(sourceIds);
+                if (!person.deleted) {
+                    organizationIds.add(newOrganizationId);
+                }
+            }
+        });
     }
 }

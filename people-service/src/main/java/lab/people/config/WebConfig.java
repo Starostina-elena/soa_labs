@@ -15,16 +15,14 @@ import org.springframework.web.servlet.config.annotation.*;
 @Configuration
 @EnableWebMvc
 public class WebConfig implements WebMvcConfigurer {
-    @Bean(destroyMethod = "close")
+    @Bean
     PeopleStore peopleStore() {
         return new PeopleStore();
     }
 
     @Bean
     OrganizationClient organizationClient() {
-        return new OrganizationClient(
-                System.getProperty("organizations.url", "https://localhost:18081"),
-                System.getProperty("organizations.caCert"));
+        return new OrganizationClient(System.getProperty("organizations.url", "https://localhost:18081"), System.getProperty("organizations.caCert"));
     }
 
     @Bean
@@ -44,9 +42,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        registry.addMapping("/**")
-                .allowedOrigins(System.getProperty("client.origin", "https://localhost:22081"))
-                .allowedMethods("GET", "POST", "PATCH", "DELETE")
+        registry.addMapping("/**").allowedOrigins(System.getProperty("client.origin", "https://localhost:22081")).allowedMethods("GET", "POST", "PATCH", "DELETE")
                 .allowedHeaders("Content-Type", "Accept");
     }
 

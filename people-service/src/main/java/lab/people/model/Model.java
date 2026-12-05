@@ -22,15 +22,7 @@ public final class Model {
         public final String street;
         public final String zipCode;
 
-        public Input(
-                String name,
-                long x,
-                long y,
-                float annualTurnover,
-                String fullName,
-                Type type,
-                String street,
-                String zipCode) {
+        public Input(String name, long x, long y, float annualTurnover, String fullName, Type type, String street, String zipCode) {
             this.name = name;
             this.x = x;
             this.y = y;
@@ -213,8 +205,7 @@ public final class Model {
             id = Long.toString(person.id);
             name = person.name;
             deleted = false;
-            organizationIds =
-                    references.stream().map(ref -> Long.toString(ref.id)).toList();
+            organizationIds = references.stream().map(ref -> Long.toString(ref.id)).toList();
             organizations = references.stream().map(OrganizationData::new).toList();
         }
     }

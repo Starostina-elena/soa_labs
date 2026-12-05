@@ -17,8 +17,7 @@ mvn -q -f people-service/pom.xml clean package
     cp ../deploy/helios/api.php dist/
     jar --create --no-manifest --file "$package/client.zip" -C dist .
 )
-cp organizations-service/target/organizations.war people-service/target/orgmanager.war \
-    setup.sh db_init.sql "$package/"
+files=(organizations-service/target/organizations.war people-service/target/orgmanager.war "$package/client.zip" setup.sh db_init.sql)
 
 helios='s414257@se.ifmo.ru'
 ssh_dir=$(mktemp -d /tmp/soa-ssh.XXXXXX)
@@ -34,8 +33,17 @@ remote() {
     ssh -p 2222 "${ssh_opts[@]}" "$helios" "$@"
 }
 
-check_space() {
+upload_failed() {
     remote 'quota -s || true; df -h "$HOME"; du -sh "$HOME/soa-lab2"' || true
+    exit 1
+}
+
+download_runtime() {
+    local file="$package/$1"
+    if [[ ! -s "$file" ]]; then
+        curl -fL "https://repo.maven.apache.org/maven2/$2" -o "$file.tmp"
+        mv "$file.tmp" "$file"
+    fi
 }
 
 runtime=$(remote 'sh -s' <<'SH'
@@ -58,13 +66,8 @@ SH
 )
 
 if grep -Fxq wildfly <<<"$runtime"; then
-    if [ ! -s "$package/wildfly27.tar.gz" ]; then
-        curl -fL https://repo.maven.apache.org/maven2/org/wildfly/wildfly-dist/27.0.1.Final/wildfly-dist-27.0.1.Final.tar.gz \
-            -o "$package/wildfly27.tar.gz.tmp"
-        mv "$package/wildfly27.tar.gz.tmp" "$package/wildfly27.tar.gz"
-    fi
-
-    if ! ssh -p 2222 "${ssh_opts[@]}" "$helios" '
+    download_runtime wildfly27.tar.gz org/wildfly/wildfly-dist/27.0.1.Final/wildfly-dist-27.0.1.Final.tar.gz
+    remote '
         set -eu
         cd "$HOME/soa-lab2"
         stage=$(mktemp -d .wildfly.XXXXXX)
@@ -72,35 +75,21 @@ if grep -Fxq wildfly <<<"$runtime"; then
         tar -xzf - -C "$stage"
         test -x "$stage/wildfly-27.0.1.Final/bin/standalone.sh"
         mv "$stage/wildfly-27.0.1.Final" .
-    ' < "$package/wildfly27.tar.gz"; then
-        check_space
-        exit 1
-    fi
+    ' < "$package/wildfly27.tar.gz" || upload_failed
 fi
 
-files=("$package/"{organizations.war,orgmanager.war,client.zip,setup.sh,db_init.sql})
 if grep -Fxq payara <<<"$runtime"; then
-    if [ ! -s "$package/payara-micro.jar" ]; then
-        curl -fL https://repo.maven.apache.org/maven2/fish/payara/extras/payara-micro/6.2025.1/payara-micro-6.2025.1.jar \
-            -o "$package/payara-micro.jar.tmp"
-        mv "$package/payara-micro.jar.tmp" "$package/payara-micro.jar"
-    fi
-    files=("$package/payara-micro.jar" "${files[@]}")
+    download_runtime payara-micro.jar fish/payara/extras/payara-micro/6.2025.1/payara-micro-6.2025.1.jar
+    files+=("$package/payara-micro.jar")
 fi
-if ! scp -P 2222 "${ssh_opts[@]}" "${files[@]}" "$helios:soa-lab2/"; then
-    check_space
-    exit 1
-fi
+scp -P 2222 "${ssh_opts[@]}" "${files[@]}" "$helios:soa-lab2/" || upload_failed
+
 env_file=.env
-keep_remote_env=no
-if [[ ! -f "$env_file" ]]; then
-    env_file=.env.example
-    keep_remote_env=yes
-fi
+[[ -f "$env_file" ]] || env_file=.env.example
 remote "
     set -eu
     cd \"\$HOME/soa-lab2\"
-    if [ '$keep_remote_env' = yes ] && [ -f .env ]; then
+    if [ '$env_file' = .env.example ] && [ -f .env ]; then
         exit 0
     fi
     umask 077
@@ -109,9 +98,7 @@ remote "
     cat > \"\$config\"
     mv -f \"\$config\" .env
 " < "$env_file"
-remote 'sh "$HOME/soa-lab2/setup.sh"'
-
-remote 'sh "$HOME/soa-lab2/setup.sh" publish'
+remote 'cd "$HOME/soa-lab2" && sh setup.sh && sh setup.sh publish'
 curl -fsS --max-time 15 "$public_url" | grep -F 'id="root"' > /dev/null
 curl -fsS --max-time 15 "${public_url}config.js" | grep -F "${public_path}api.php" > /dev/null
 

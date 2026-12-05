@@ -28,7 +28,7 @@ public class OrganizationData {
     public OrganizationData() {
     }
 
-    public OrganizationData(String name, long x, long y, float turnover, String fullName, Type type, String street, String zipCode) {
+    public OrganizationData(String name, long x, int y, float turnover, String fullName, Type type, String street, String zipCode) {
         this.name = name;
         coordinates = new Coordinates(x, y);
         annualTurnover = Float.toString(turnover);

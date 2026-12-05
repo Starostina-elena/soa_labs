@@ -91,7 +91,8 @@ final class Validation {
         readOnly(data.creationDate, "creationDate");
         readOnly(data.deleted, "deleted");
         String name = string(data.name, "name", true, true);
-        Long x = null, y = null;
+        Long x = null;
+        Integer y = null;
         if (data.coordinates == null) {
             error("coordinates", "Обязательное поле");
         } else {

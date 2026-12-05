@@ -5,10 +5,26 @@ umask 077
 LAB_DIR=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
 JAVA_HOME=${JAVA_HOME:-/usr/local/openjdk17}
 PATH="$JAVA_HOME/bin:$HOME/.local/bin:$PATH"
-if [ ! -r "$LAB_DIR/.env" ]; then
-    printf '%s\n' "Missing configuration: $LAB_DIR/.env" >&2
-    exit 1
+export PATH
+WEB_DIR="$HOME/public_html/soa"
+
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+phase() { printf '\n=== %s ===\n' "$1"; }
+prepare_web_dir() { install -d -m 755 "$HOME/public_html" "$WEB_DIR"; }
+
+if [ "${1:-}" = publish ]; then
+    phase 'Publishing client'
+    client_dir=$(mktemp -d "$LAB_DIR/client.XXXXXX")
+    trap 'rm -rf "$client_dir"' EXIT
+    unzip -q "$LAB_DIR/client.zip" -d "$client_dir"
+    prepare_web_dir
+    install -d -m 755 "$WEB_DIR/assets"
+    install -m 644 "$client_dir"/assets/* "$WEB_DIR/assets/"
+    install -m 644 "$client_dir/api.php" "$client_dir/config.js" "$client_dir/index.html" "$WEB_DIR/"
+    exit 0
 fi
+
+test -r "$LAB_DIR/.env" || fail "Missing configuration: $LAB_DIR/.env"
 set -a
 . "$LAB_DIR/.env"
 set +a
@@ -17,34 +33,22 @@ WILDFLY_HOME="$LAB_DIR/wildfly-27.0.1.Final"
 ORG_API_URL=https://localhost:32481
 PEOPLE_API_URL=https://localhost:32484/orgmanager
 PUBLIC_ORIGIN=https://se.ifmo.ru
-WEB_DIR="$HOME/public_html/soa"
+key_store="$LAB_DIR/tls/direct-api.p12"
+trust_store="$LAB_DIR/tls/organizations-trust.p12"
+certificate="$LAB_DIR/server-cert.pem"
 _JAVA_OPTIONS='-Xms32m -Xmx256m -Xss512k -XX:ActiveProcessorCount=2 -XX:+UseSerialGC'
 JAVA_OPTS='-Djava.net.preferIPv4Stack=true -Dorg.jboss.as.server.max-threads=8 -Djboss.msc.max.threads=2'
-export LAB_DIR JAVA_HOME PATH PGPASSFILE _JAVA_OPTIONS JAVA_OPTS
+export LAB_DIR JAVA_HOME PGPASSFILE _JAVA_OPTIONS JAVA_OPTS
 
-fail() { printf '%s\n' "$*" >&2; exit 1; }
 pause() { sleep 3; }
-phase() { printf '\n=== %s ===\n' "$1"; }
 small_java() { env _JAVA_OPTIONS='-Xms16m -Xmx64m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC' "$@"; }
 
-for tool in java keytool jar unzip tar psql curl nc; do
+for tool in java keytool unzip tar psql curl nc; do
     command -v "$tool" >/dev/null || fail "Missing command: $tool"
 done
-for file in payara-micro.jar organizations.war orgmanager.war client.zip db_init.sql; do
+for file in payara-micro.jar organizations.war orgmanager.war db_init.sql; do
     test -r "$LAB_DIR/$file" || fail "Missing file: $LAB_DIR/$file"
 done
-if [ "${1:-}" = publish ]; then
-    phase 'Publishing client'
-    client_dir=$(mktemp -d "$LAB_DIR/client.XXXXXX")
-    trap 'rm -rf "$client_dir"' EXIT
-    unzip -q "$LAB_DIR/client.zip" -d "$client_dir"
-    install -d -m 755 "$HOME/public_html" "$WEB_DIR" "$WEB_DIR/assets"
-    install -m 644 "$client_dir"/assets/* "$WEB_DIR/assets/"
-    install -m 644 "$client_dir/api.php" "$WEB_DIR/api.php"
-    install -m 644 "$client_dir/config.js" "$WEB_DIR/config.js"
-    install -m 644 "$client_dir/index.html" "$WEB_DIR/index.html"
-    exit 0
-fi
 test -r "$PGPASSFILE" || fail "Missing password file: $PGPASSFILE"
 
 phase 'Stopping previous lab servers'
@@ -88,20 +92,20 @@ env PGOPTIONS='-c lock_timeout=5000 -c statement_timeout=30000' \
 pause
 
 mkdir -p "$LAB_DIR/tls" "$LAB_DIR/micro-runtime"
-if [ ! -f "$LAB_DIR/tls/direct-api.p12" ]; then
+if [ ! -f "$key_store" ]; then
     small_java keytool -genkeypair -alias localhost -keyalg RSA -keysize 2048 \
         -validity 365 -dname CN=se.ifmo.ru -ext SAN=dns:se.ifmo.ru,dns:localhost,ip:127.0.0.1 \
-        -storetype PKCS12 -keystore "$LAB_DIR/tls/direct-api.p12" \
+        -storetype PKCS12 -keystore "$key_store" \
         -storepass changeit -keypass changeit
 fi
 small_java keytool -exportcert -rfc -alias localhost \
-    -keystore "$LAB_DIR/tls/direct-api.p12" -storepass changeit \
-    -file "$LAB_DIR/server-cert.pem"
+    -keystore "$key_store" -storepass changeit \
+    -file "$certificate"
 trust_dir=$(mktemp -d "$LAB_DIR/tls/trust.XXXXXX")
 trap 'rm -rf "$trust_dir"' EXIT
-small_java keytool -importcert -noprompt -alias organizations -file "$LAB_DIR/server-cert.pem" \
+small_java keytool -importcert -noprompt -alias organizations -file "$certificate" \
     -keystore "$trust_dir/organizations-trust.p12" -storetype PKCS12 -storepass changeit
-mv -f "$trust_dir/organizations-trust.p12" "$LAB_DIR/tls/organizations-trust.p12"
+mv -f "$trust_dir/organizations-trust.p12" "$trust_store"
 pause
 
 unzip -p "$LAB_DIR/payara-micro.jar" MICRO-INF/domain/domain.xml | awk '
@@ -124,7 +128,7 @@ cp "$WILDFLY_HOME/standalone/configuration/standalone.xml" \
     "$WILDFLY_HOME/standalone/configuration/standalone-lab.xml"
 cat > "$LAB_DIR/wildfly-setup.cli" <<EOF
 embed-server --server-config=standalone-lab.xml --std-out=echo
-/subsystem=elytron/key-store=labKS:add(path="$LAB_DIR/tls/direct-api.p12",type=PKCS12,credential-reference={clear-text=changeit})
+/subsystem=elytron/key-store=labKS:add(path="$key_store",type=PKCS12,credential-reference={clear-text=changeit})
 /subsystem=elytron/key-manager=labKM:add(key-store=labKS,credential-reference={clear-text=changeit})
 /subsystem=elytron/server-ssl-context=labSSC:add(key-manager=labKM)
 /subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=ssl-context,value=labSSC)
@@ -139,7 +143,7 @@ small_java "$WILDFLY_HOME/bin/jboss-cli.sh" --file="$LAB_DIR/wildfly-setup.cli"
 pause
 
 phase 'Starting Payara Micro'
-nohup java -Duser.language=en -Duser.country=US -Djavax.net.ssl.keyStore="$LAB_DIR/tls/direct-api.p12" \
+nohup java -Duser.language=en -Duser.country=US -Djavax.net.ssl.keyStore="$key_store" \
     -Djavax.net.ssl.keyStorePassword=changeit -Djavax.net.ssl.keyStoreType=PKCS12 \
     -jar "$LAB_DIR/payara-micro.jar" --noHazelcast --disablephonehome \
     --rootdir "$LAB_DIR/micro-runtime" --domainconfig "$LAB_DIR/micro-domain.xml" \
@@ -158,7 +162,7 @@ done
 cp "$LAB_DIR/orgmanager.war" "$deployments/orgmanager.war.tmp"
 mv "$deployments/orgmanager.war.tmp" "$deployments/orgmanager.war"
 touch "$deployments/orgmanager.war.dodeploy"
-JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$LAB_DIR/tls/organizations-trust.p12 -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12" \
+JAVA_OPTS="$JAVA_OPTS -Djavax.net.ssl.trustStore=$trust_store -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12" \
     nohup "$WILDFLY_HOME/bin/standalone.sh" -c standalone-lab.xml -b 127.0.0.1 -bmanagement 127.0.0.1 \
     -Djboss.socket.binding.port-offset=24041 \
     -Dorganizations.url="$ORG_API_URL" \
@@ -171,16 +175,11 @@ wait_api() {
     label=$1
     url=$2
     pid=$3
-    body=$4
+    shift 3
     count=0
     while :; do
-        if [ -n "$body" ]; then
-            status=$(curl -sS --connect-timeout 3 --max-time 15 --cacert "$LAB_DIR/server-cert.pem" \
-                -H 'Content-Type: application/xml' -d "$body" -o "$LAB_DIR/check-response.xml" -w '%{http_code}' "$url" 2>/dev/null) || status=000
-        else
-            status=$(curl -sS --connect-timeout 3 --max-time 15 --cacert "$LAB_DIR/server-cert.pem" \
-                -o "$LAB_DIR/check-response.xml" -w '%{http_code}' "$url" 2>/dev/null) || status=000
-        fi
+        status=$(curl -sS --connect-timeout 3 --max-time 15 --cacert "$certificate" \
+            -o "$LAB_DIR/check-response.xml" -w '%{http_code}' "$@" "$url" 2>/dev/null) || status=000
         [ "$status" != 200 ] || { printf '%s: HTTP 200\n' "$label"; return; }
         count=$((count + 1))
         if ! kill -0 "$pid" 2>/dev/null || [ "$count" -ge 30 ] || \
@@ -193,10 +192,11 @@ wait_api() {
         pause
     done
 }
-wait_api Organizations "$ORG_API_URL/organizations/search" "$micro_pid" '<organizationListRequest/>'
-wait_api People "$PEOPLE_API_URL/persons" "$wildfly_pid" ''
-install -d -m 755 "$HOME/public_html" "$WEB_DIR"
-install -m 644 "$LAB_DIR/server-cert.pem" "$WEB_DIR/server-cert.pem"
+wait_api Organizations "$ORG_API_URL/organizations/search" "$micro_pid" \
+    -H 'Content-Type: application/xml' --data '<organizationListRequest/>'
+wait_api People "$PEOPLE_API_URL/persons" "$wildfly_pid"
+prepare_web_dir
+install -m 644 "$certificate" "$WEB_DIR/server-cert.pem"
 
 cat > "$LAB_DIR/lab-env.sh" <<EOF
 export LAB_DIR='$LAB_DIR'

@@ -359,7 +359,7 @@ components:
           maximum: 775
         y:
           type: integer
-          format: int64
+          format: int32
 
     Address:
       type: object

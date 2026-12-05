@@ -6,8 +6,8 @@ import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
 import jakarta.xml.bind.annotation.XmlRootElement;
 
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,7 +26,7 @@ public class ErrorData {
     }
 
     public ErrorData(String message, List<Detail> details) {
-        timestamp = OffsetDateTime.now(ZoneOffset.UTC).toString();
+        timestamp = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
         this.message = message;
         errors = List.copyOf(details);
     }

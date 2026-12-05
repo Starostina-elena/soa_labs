@@ -141,6 +141,29 @@ th {
     background: #dce6dc;
 }
 
+.column-sort {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-weight: bold;
+    text-align: left;
+}
+
+.column-sort:hover {
+    background: transparent;
+    text-decoration: underline;
+}
+
+.column-sort span {
+    color: #45664b;
+    white-space: nowrap;
+}
+
 .filter-button {
     display: block;
     margin: 4px 0 0;

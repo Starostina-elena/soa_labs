@@ -30,7 +30,6 @@ export default function Organizations({ act, busy }) {
     const [total, setTotal] = useState(0);
     const [applied, setApplied] = useState({ size: defaultPageSize, sorting: [], filters: [] });
     const [filterColumn, setFilterColumn] = useState(null);
-    const [sorting, setSorting] = useState([]);
     const [form, setForm] = useState({ ...emptyOrganization });
     const [editing, setEditing] = useState(null);
     const [deleteType, setDeleteType] = useState('PUBLIC');
@@ -76,8 +75,19 @@ export default function Organizations({ act, busy }) {
         await load();
     }
 
-    function changeSort(index, patch) {
-        setSorting(sorting.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+    function toggleSort(field) {
+        const sorting = [...applied.sorting];
+        const index = sorting.findIndex((sort) => sort.field === field);
+
+        if (index === -1) {
+            sorting.push({ field, desc: false });
+        } else if (sorting[index].desc) {
+            sorting.splice(index, 1);
+        } else {
+            sorting[index] = { field, desc: true };
+        }
+
+        act(() => load(1, { ...applied, sorting }));
     }
 
     if (editing)
@@ -99,83 +109,33 @@ export default function Organizations({ act, busy }) {
             <section>
                 <h2>Организации</h2>
                 <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        act(() => load(1, { ...applied, size, sorting }));
+                    className="row"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        act(() => load(1, { ...applied, size }));
                     }}
                 >
-                    <fieldset disabled={busy}>
-                        <legend>Сортировка и размер страницы</legend>
-                        {sorting.map((sort, i) => (
-                            <div className="row" key={i}>
-                                <label>
-                                    Поле сортировки
-                                    <select
-                                        value={sort.field}
-                                        onChange={(e) => changeSort(i, { field: e.target.value })}
-                                    >
-                                        {fields.map((f) => (
-                                            <option key={f[0]} value={f[0]}>
-                                                {f[1]}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label>
-                                    Порядок
-                                    <select
-                                        value={sort.desc ? 'desc' : 'asc'}
-                                        onChange={(e) =>
-                                            changeSort(i, { desc: e.target.value === 'desc' })
-                                        }
-                                    >
-                                        <option value="asc">По возрастанию</option>
-                                        <option value="desc">По убыванию</option>
-                                    </select>
-                                </label>
-                                <button
-                                    type="button"
-                                    className="secondary"
-                                    onClick={() =>
-                                        setSorting(sorting.filter((_, index) => index !== i))
-                                    }
-                                >
-                                    Убрать поле
-                                </button>
-                            </div>
-                        ))}
-                        <button
-                            type="button"
-                            className="secondary"
-                            onClick={() => setSorting([...sorting, { field: 'id', desc: false }])}
-                        >
-                            Добавить сортировку
-                        </button>
-                        <div className="row">
-                            <label>
-                                Записей на странице
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max="2147483647"
-                                    required
-                                    value={size}
-                                    onChange={(e) => setSize(e.target.value)}
-                                />
-                            </label>
-                            <button type="submit">Показать</button>
-                            <button
-                                type="button"
-                                className="secondary"
-                                onClick={() => act(async () => {
-                                    await load(1, { ...applied, sorting: [], filters: [] });
-                                    setSorting([]);
-                                })}
-                            >
-                                Очистить условия
-                            </button>
-                        </div>
-                    </fieldset>
+                    <label>
+                        Записей на странице
+                        <input
+                            type="number"
+                            min="1"
+                            max="2147483647"
+                            required
+                            disabled={busy}
+                            value={size}
+                            onChange={(event) => setSize(event.target.value)}
+                        />
+                    </label>
+                    <button type="submit" disabled={busy}>Показать</button>
+                    <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy || (!applied.sorting.length && !applied.filters.length)}
+                        onClick={() => act(() => load(1, { ...applied, sorting: [], filters: [] }))}
+                    >
+                        Очистить условия
+                    </button>
                 </form>
                 <p>Найдено: {total}</p>
                 <div className="table-wrap">
@@ -185,10 +145,33 @@ export default function Organizations({ act, busy }) {
                                 {fields.map((column) => {
                                     const [field, label] = column;
                                     const count = applied.filters.filter((filter) => filter.field === field).length;
+                                    const sortIndex = applied.sorting.findIndex((sort) => sort.field === field);
+                                    const sort = applied.sorting[sortIndex];
+                                    const direction = sort?.desc ? 'descending' : 'ascending';
+                                    const sortStatus = sort
+                                        ? (sort.desc ? 'по убыванию' : 'по возрастанию')
+                                        : 'выключена';
+                                    const priority = sort && applied.sorting.length > 1 ? sortIndex + 1 : null;
 
                                     return (
-                                        <th key={field} scope="col">
-                                            {columnLabels[field] ?? label}
+                                        <th
+                                            key={field}
+                                            scope="col"
+                                            aria-sort={sortIndex === 0 ? direction : undefined}
+                                        >
+                                            <button
+                                                type="button"
+                                                className="column-sort"
+                                                disabled={busy}
+                                                aria-label={`Сортировка: ${label}, ${sortStatus}${priority ? `, приоритет ${priority}` : ''}`}
+                                                title={sort ? (sort.desc ? 'Убрать сортировку' : 'По убыванию') : 'По возрастанию'}
+                                                onClick={() => toggleSort(field)}
+                                            >
+                                                {columnLabels[field] ?? label}
+                                                <span aria-hidden="true">
+                                                    {sort ? (sort.desc ? '↓' : '↑') : '↕'}{priority}
+                                                </span>
+                                            </button>
                                             <button
                                                 type="button"
                                                 className={count ? 'filter-button' : 'filter-button secondary'}
